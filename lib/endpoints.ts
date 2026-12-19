@@ -53,7 +53,9 @@ export const endpoints = {
     list: (query = "") => `/reviews${query}`,
     featured: (limit = 6) => `/reviews?featured=true&limit=${limit}`,
     package: (id: string) => `/packages/${id}/reviews`,
+    manager: (query = "") => `/reviews/manager${query}`,
     create: "/reviews",
+    update: (id: string) => `/reviews/${id}`,
     remove: (id: string) => `/reviews/${id}`,
   },
 

@@ -28,7 +28,7 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
     { href: "/dashboard/customer", label: "Overview", icon: LayoutDashboard },
     { href: "/dashboard/customer/bookings", label: "My bookings", icon: CalendarCheck },
     { href: "/dashboard/customer/payments", label: "Payments", icon: CreditCard },
-    { href: "/dashboard/customer/notifications", label: "Notifications", icon: Bell },
+    { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
   ],
   manager: [
     { href: "/dashboard/manager", label: "Overview", icon: LayoutDashboard },
@@ -37,6 +37,7 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
     { href: "/dashboard/manager/payments", label: "Payments", icon: CreditCard },
     { href: "/dashboard/manager/reviews", label: "Reviews", icon: Star },
     { href: "/dashboard/manager/stats", label: "Insights", icon: BarChart3 },
+    { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
   ],
   admin: [
     { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard },
@@ -45,6 +46,7 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
     { href: "/dashboard/admin/bookings", label: "All bookings", icon: CalendarCheck },
     { href: "/dashboard/admin/payments", label: "Transactions", icon: CreditCard },
     { href: "/dashboard/admin/stats", label: "Analytics", icon: BarChart3 },
+    { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
   ],
 };
 

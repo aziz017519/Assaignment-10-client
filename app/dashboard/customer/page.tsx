@@ -29,7 +29,7 @@ export default function CustomerOverviewPage() {
           icon: CreditCard,
         },
         {
-          href: "/dashboard/customer/notifications",
+          href: "/dashboard/notifications",
           label: "Notifications",
           description: "Caterer replies, status changes and payment reminders.",
           icon: Bell,

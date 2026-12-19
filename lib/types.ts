@@ -140,11 +140,15 @@ export interface Review {
   _id?: string;
   bookingId?: string;
   packageId: string;
+  packageName?: string;
+  packageTitle?: string;
   customerId?: string;
   customer?: User | string;
   customerName?: string;
   rating: number;
   comment: string;
+  /** Shown as a homepage testimonial when true. */
+  featured?: boolean;
   createdAt: string;
 }
 

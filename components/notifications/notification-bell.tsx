@@ -6,6 +6,8 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
+import { authClient } from "@/lib/auth-client";
+import { dashboardPathFor } from "@/lib/roles";
 import { unwrapList, type Notification } from "@/lib/types";
 import { formatRelativeTime } from "@/lib/utils";
 import {
@@ -21,6 +23,10 @@ import { Button } from "@/components/ui/button";
  */
 export function NotificationBell() {
   const queryClient = useQueryClient();
+  const { data: session } = authClient.useSession();
+  const homeHref = dashboardPathFor(
+    (session?.user as { role?: string } | undefined)?.role,
+  );
 
   const { data, isPending } = useQuery({
     queryKey: ["notifications"],
@@ -84,8 +90,7 @@ export function NotificationBell() {
           ) : null}
         </div>
 
-        <div className="max-h-80 overflow-y-auto">
-          {isPending ? (
+        <div className="max-h-80 overflow-y-auto">          {isPending ? (
             <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading…
             </div>
@@ -103,7 +108,7 @@ export function NotificationBell() {
                   }`}
                 >
                   <Link
-                    href={n.link || "/dashboard/customer"}
+                    href={n.link || homeHref}
                     className="block rounded-md"
                   >
                     <span className="flex items-start gap-2">
@@ -128,6 +133,13 @@ export function NotificationBell() {
             </ul>
           )}
         </div>
+
+        <Link
+          href="/dashboard/notifications"
+          className="block border-t border-border px-4 py-2.5 text-center text-xs font-semibold text-burgundy-700 hover:bg-burgundy-50"
+        >
+          View all notifications
+        </Link>
       </DropdownMenuContent>
     </DropdownMenu>
   );
