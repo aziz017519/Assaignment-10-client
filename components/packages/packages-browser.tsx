@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Search, X, SlidersHorizontal, SearchX } from "lucide-react";
+import { Search, X, SlidersHorizontal, SearchX, AlertTriangle } from "lucide-react";
 import { api, buildQuery } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { unwrapList, unwrapPaginated, type Category, type Package } from "@/lib/types";
@@ -130,7 +130,7 @@ export function PackagesBrowser() {
     [q, category, minPrice, maxPrice, sort, page],
   );
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["packages", "browse", queryArgs],
     queryFn: () =>
       api
@@ -273,6 +273,14 @@ export function PackagesBrowser() {
       {/* --- Results ------------------------------------------------------- */}
       {isLoading ? (
         <CardSkeletonGrid count={6} />
+      ) : isError ? (
+        <EmptyState
+          icon={AlertTriangle}
+          title="Couldn't load packages"
+          description="The request to the server failed. Check your connection and try again."
+          actionLabel="Try again"
+          onAction={() => refetch()}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon={SearchX}

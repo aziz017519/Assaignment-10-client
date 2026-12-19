@@ -2,23 +2,17 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight, LayoutGrid } from "lucide-react";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { unwrapList, type Category } from "@/lib/types";
-import { FALLBACK_IMAGES, fallbackImage } from "@/lib/utils";
+import { fallbackImage } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Reveal } from "@/components/motion";
 
-const CATEGORY_FALLBACKS: Category[] = [
-  { id: "cat-wedding", name: "Wedding", image: FALLBACK_IMAGES[0] },
-  { id: "cat-corporate", name: "Corporate", image: FALLBACK_IMAGES[1] },
-  { id: "cat-birthday", name: "Birthday", image: FALLBACK_IMAGES[2] },
-  { id: "cat-buffet", name: "Buffet", image: FALLBACK_IMAGES[3] },
-];
-
 export function PopularCategories() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["categories"],
     queryFn: () =>
       api
@@ -26,9 +20,7 @@ export function PopularCategories() {
         .then((res) => unwrapList<Category>(res).items),
   });
 
-  const apiCategories = (data ?? []).filter((c) => c && c.name);
-  const shown = (apiCategories.length > 0 ? apiCategories : CATEGORY_FALLBACKS)
-    .slice(0, 4);
+  const shown = (data ?? []).filter((c) => c && c.name).slice(0, 4);
 
   return (
     <section className="section bg-cream-100">
@@ -38,15 +30,32 @@ export function PopularCategories() {
           <h2 className="display-heading mt-4">Find your kind of feast</h2>
         </Reveal>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {isLoading
-            ? Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="space-y-3">
-                  <Skeleton className="aspect-[4/3] w-full" />
-                  <Skeleton className="h-5 w-1/2" />
-                </div>
-              ))
-            : shown.map((category) => (
+        {isLoading ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="space-y-3">
+                <Skeleton className="aspect-[4/3] w-full" />
+                <Skeleton className="h-5 w-1/2" />
+              </div>
+            ))}
+          </div>
+        ) : isError ? (
+          <EmptyState
+            icon={AlertTriangle}
+            title="Couldn't load categories"
+            description="The request to the server failed. Check your connection and try again."
+            actionLabel="Try again"
+            onAction={() => refetch()}
+          />
+        ) : shown.length === 0 ? (
+          <EmptyState
+            icon={LayoutGrid}
+            title="No categories yet"
+            description="Categories will appear here as soon as they are added."
+          />
+        ) : (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {shown.map((category) => (
                 <Link
                   key={category.id}
                   href={`/packages?category=${encodeURIComponent(
@@ -74,7 +83,8 @@ export function PopularCategories() {
                   </div>
                 </Link>
               ))}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );

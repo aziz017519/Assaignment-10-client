@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { unwrapList, type Package } from "@/lib/types";
@@ -26,7 +27,7 @@ function CardSkeleton() {
 }
 
 export function FeaturedPackages() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["packages", "featured"],
     queryFn: () =>
       api
@@ -61,6 +62,14 @@ export function FeaturedPackages() {
             <CardSkeleton />
             <CardSkeleton />
           </div>
+        ) : isError ? (
+          <EmptyState
+            icon={AlertTriangle}
+            title="Couldn't load featured packages"
+            description="The request to the server failed. Check your connection and try again."
+            actionLabel="Try again"
+            onAction={() => refetch()}
+          />
         ) : packages.length === 0 ? (
           <EmptyState
             title="No featured packages yet"

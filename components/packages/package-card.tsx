@@ -84,7 +84,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
               href={`/packages/${id}`}
               className={buttonVariants({ size: "sm" })}
             >
-              View package
+              View details
             </Link>
           </div>
         </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Star } from "lucide-react";
+import { AlertTriangle, MessageSquareHeart, Star } from "lucide-react";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
+import { unwrapList } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Reveal } from "@/components/motion";
@@ -18,41 +19,6 @@ interface Testimonial {
   packageName?: string;
   package?: { name?: string } | string;
 }
-
-function unwrapTestimonials(data: unknown): Testimonial[] {
-  const body = data as Record<string, unknown>;
-  const list = (body?.reviews ?? body?.testimonials ?? body?.data ?? data) as
-    | Testimonial[]
-    | undefined;
-  return Array.isArray(list) ? list : [];
-}
-
-const fallbackTestimonials: Testimonial[] = [
-  {
-    id: "t1",
-    rating: 5,
-    comment:
-      "The wedding buffet was flawless — 320 guests, zero complaints, and the dessert table had people queuing for seconds.",
-    customerName: "Nusrat & Farhan",
-    packageName: "Grand Wedding Buffet",
-  },
-  {
-    id: "t2",
-    rating: 5,
-    comment:
-      "We book CaterPro for every quarterly town hall. Invoicing is clean and the food arrives hot, every single time.",
-    customerName: "Rakib Hasan",
-    packageName: "Corporate Lunch Box",
-  },
-  {
-    id: "t3",
-    rating: 4,
-    comment:
-      "Booked a birthday package for my daughter's 7th. The live counter was a hit and the manager kept me updated all week.",
-    customerName: "Sadia Rahman",
-    packageName: "Kids Birthday Bash",
-  },
-];
 
 function personName(item: Testimonial) {
   const customer = item.customer;
@@ -69,14 +35,15 @@ function packageName(item: Testimonial) {
 }
 
 export function Testimonials() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["reviews", "home"],
     queryFn: () =>
-      api.get(endpoints.reviews.featured(6)).then(unwrapTestimonials),
+      api
+        .get(endpoints.reviews.featured(6))
+        .then((res) => unwrapList<Testimonial>(res).items),
   });
 
   const testimonials = (data ?? []).slice(0, 3);
-  const shown = testimonials.length > 0 ? testimonials : fallbackTestimonials;
 
   return (
     <section className="section">
@@ -103,14 +70,23 @@ export function Testimonials() {
               </div>
             ))}
           </div>
-        ) : shown.length === 0 ? (
+        ) : isError ? (
           <EmptyState
+            icon={AlertTriangle}
+            title="Couldn't load testimonials"
+            description="The request to the server failed. Check your connection and try again."
+            actionLabel="Try again"
+            onAction={() => refetch()}
+          />
+        ) : testimonials.length === 0 ? (
+          <EmptyState
+            icon={MessageSquareHeart}
             title="No reviews yet"
             description="Be the first to review a package after your event."
           />
         ) : (
           <div className="grid gap-6 md:grid-cols-3">
-            {shown.map((item) => (
+            {testimonials.map((item) => (
               <figure
                 key={item.id}
                 className="flex h-full flex-col rounded-xl border border-border bg-card p-6 shadow-soft"

@@ -194,13 +194,30 @@ export interface Paginated<T> {
   totalPages: number;
 }
 
+/**
+ * Server list responses come in two shapes:
+ *  - flat:  { success, data: [...] }
+ *  - paged: { success, data: { data: [...], total, page, ... } }
+ * Flatten the nested one so callers always see `data` as the array.
+ */
+function flattenListPayload(payload: unknown): Record<string, unknown> {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return {};
+  const outer = payload as Record<string, unknown>;
+  const inner = outer.data;
+  if (inner && typeof inner === "object" && !Array.isArray(inner)) {
+    return { ...outer, ...(inner as Record<string, unknown>) };
+  }
+  return outer;
+}
+
 /** Some endpoints return bare arrays — normalise both shapes. */
 export function unwrapList<T>(payload: unknown): { items: T[]; total: number } {
   if (Array.isArray(payload)) return { items: payload, total: payload.length };
-  const data = (payload ?? {}) as Record<string, unknown>;
+  const data = flattenListPayload(payload);
   const items = (data.items ?? data.data ?? data.results ?? []) as T[];
-  const total = Number(data.total ?? data.totalCount ?? items.length);
-  return { items: Array.isArray(items) ? items : [], total };
+  const list = Array.isArray(items) ? items : [];
+  const total = Number(data.total ?? data.totalCount ?? list.length);
+  return { items: list, total };
 }
 
 /** Extract a list + pagination info from any list response shape. */
@@ -214,7 +231,7 @@ export function unwrapPaginated<T>(payload: unknown, fallbackPage = 1, fallbackL
       totalPages: 1,
     };
   }
-  const data = (payload ?? {}) as Record<string, unknown>;
+  const data = flattenListPayload(payload);
   const items = (data.items ?? data.data ?? data.results ?? data.packages ?? []) as T[];
   const list = Array.isArray(items) ? items : [];
   const total = Number(data.total ?? data.totalCount ?? list.length);
