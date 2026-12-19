@@ -18,7 +18,8 @@ const db = client.db(DB_NAME);
 
 export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 export const JWT_ISSUER = APP_URL;
-export const JWT_AUDIENCE = "caterpro-api";
+// Must match BETTER_AUTH_JWT_AUDIENCE on the Express API (see server .env.example).
+export const JWT_AUDIENCE = "caterpro";
 
 export const auth = betterAuth({
   appName: "CaterPro",
