@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -58,6 +58,13 @@ function RegisterForm() {
   const params = useSearchParams();
   const next = params.get("next");
   const [submitting, setSubmitting] = useState(false);
+  const { data: session, isPending } = authClient.useSession();
+
+  // Already signed in? Go straight to the dashboard.
+  useEffect(() => {
+    if (isPending || !session?.user) return;
+    router.replace(next || dashboardPathFor(session.user.role));
+  }, [isPending, session, next, router]);
 
   const {
     register,

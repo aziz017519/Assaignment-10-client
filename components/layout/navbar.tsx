@@ -10,6 +10,7 @@ import { authClient, clearTokenCache } from "@/lib/auth-client";
 import { dashboardPathFor, roleLabel } from "@/lib/roles";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CaterProMark } from "@/components/icons";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -110,6 +111,8 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2">
+          {user ? <NotificationBell /> : null}
+
           {/* Auth slot — skeleton while the session resolves to avoid a flash */}
           {isPending ? (
             <div className="hidden items-center gap-2 sm:flex" aria-hidden>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { GoogleButton } from "@/components/auth/google-button";
-import { Suspense } from "react";
 
 const schema = z.object({
   email: z
@@ -32,6 +31,13 @@ function LoginForm() {
   const params = useSearchParams();
   const next = params.get("next");
   const [submitting, setSubmitting] = useState(false);
+  const { data: session, isPending } = authClient.useSession();
+
+  // Already signed in? Skip the login screen entirely.
+  useEffect(() => {
+    if (isPending || !session?.user) return;
+    router.replace(next || dashboardPathFor(session.user.role));
+  }, [isPending, session, next, router]);
 
   const {
     register,
