@@ -36,6 +36,7 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
     { href: "/dashboard/manager/bookings", label: "Bookings", icon: CalendarCheck },
     { href: "/dashboard/manager/payments", label: "Payments", icon: CreditCard },
     { href: "/dashboard/manager/reviews", label: "Reviews", icon: Star },
+    { href: "/dashboard/manager/stats", label: "Insights", icon: BarChart3 },
   ],
   admin: [
     { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard },
