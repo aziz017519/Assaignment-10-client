@@ -1,26 +1,306 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ----------------------------------------------------------------------------
+   CaterPro design identity
+   A warm food-service palette: deep burgundy + saffron on a cream canvas,
+   with a display serif for headings and a clean sans for body copy.
+   -------------------------------------------------------------------------- */
 
-@theme inline {
+@theme {
+  /* --- Neutrals / cream canvas ------------------------------------------ */
+  --color-cream-50: #fdfbf7;
+  --color-cream-100: #faf5ec;
+  --color-cream-200: #f4ecdd;
+  --color-cream-300: #eadfc9;
+  --color-cream-400: #dccba9;
+
+  /* --- Deep burgundy (primary brand) ------------------------------------- */
+  --color-burgundy-50: #fbf0f3;
+  --color-burgundy-100: #f6dfe6;
+  --color-burgundy-200: #edbecd;
+  --color-burgundy-300: #de8fa5;
+  --color-burgundy-400: #c85d7c;
+  --color-burgundy-500: #ad3a5d;
+  --color-burgundy-600: #8e2444;
+  --color-burgundy-700: #751a36;
+  --color-burgundy-800: #5e162c;
+  --color-burgundy-900: #4a1223;
+  --color-burgundy-950: #2d0a15;
+
+  /* --- Saffron (accent) --------------------------------------------------- */
+  --color-saffron-50: #fff8ea;
+  --color-saffron-100: #feefc8;
+  --color-saffron-200: #fddc91;
+  --color-saffron-300: #fbc45b;
+  --color-saffron-400: #f9a831;
+  --color-saffron-500: #f28f0a;
+  --color-saffron-600: #d77005;
+  --color-saffron-700: #b1540a;
+  --color-saffron-800: #8e430f;
+  --color-saffron-900: #763810;
+
+  /* --- Herb green (positive / available) --------------------------------- */
+  --color-herb-50: #f1f7f1;
+  --color-herb-100: #dfeddf;
+  --color-herb-200: #c0dbc2;
+  --color-herb-400: #6ea977;
+  --color-herb-500: #4f8d5b;
+  --color-herb-600: #3d7148;
+  --color-herb-700: #325b3b;
+
+  /* --- Ink (text) --------------------------------------------------------- */
+  --color-ink-950: #17110f;
+  --color-ink-900: #241b18;
+  --color-ink-800: #3a2c27;
+  --color-ink-700: #57453e;
+  --color-ink-500: #83716a;
+  --color-ink-400: #a4938c;
+  --color-ink-300: #c6b8b2;
+
+  /* --- Semantic tokens ---------------------------------------------------- */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  /* --- Typography --------------------------------------------------------- */
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-display-face), ui-serif, Georgia, "Times New Roman",
+    serif;
+
+  /* --- Radius scale (consistent everywhere) ------------------------------- */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.375rem;
+  --radius-3xl: 1.75rem;
+
+  /* --- Elevation ---------------------------------------------------------- */
+  --shadow-soft: 0 1px 2px rgb(23 17 15 / 0.04), 0 6px 20px -8px rgb(23 17 15 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(23 17 15 / 0.05), 0 18px 38px -14px rgb(23 17 15 / 0.22);
+  --shadow-glow: 0 10px 30px -12px rgb(142 36 68 / 0.45);
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: -160% 0;
+    }
+    to {
+      background-position: 160% 0;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:root {
+  --background: #fdfbf7;
+  --foreground: #241b18;
+  --card: #ffffff;
+  --card-foreground: #241b18;
+  --popover: #ffffff;
+  --popover-foreground: #241b18;
+  --primary: #751a36;
+  --primary-foreground: #fdfbf7;
+  --secondary: #f4ecdd;
+  --secondary-foreground: #5e162c;
+  --muted: #f4ecdd;
+  --muted-foreground: #83716a;
+  --accent: #fbc45b;
+  --accent-foreground: #3a2c27;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --success: #3d7148;
+  --warning: #b1540a;
+  --info: #1f5f8b;
+  --border: #eadfc9;
+  --input: #e3d5bd;
+  --ring: #8e2444;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: #fddc91;
+    color: #2d0a15;
+  }
+}
+
+@layer components {
+  /* Page container: consistent horizontal rhythm on every page. */
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .section {
+    @apply py-16 sm:py-20 lg:py-24;
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full border border-burgundy-200 bg-burgundy-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-burgundy-700;
+  }
+
+  .display-heading {
+    @apply font-display text-3xl leading-[1.12] tracking-tight text-ink-900 sm:text-4xl lg:text-5xl;
+  }
+
+  .prose-quiet {
+    @apply text-base leading-relaxed text-ink-700;
+  }
+
+  /* Shimmer skeleton used by every loading state. */
+  .skeleton-block {
+    background-image: linear-gradient(
+      90deg,
+      rgba(234, 223, 201, 0) 0%,
+      rgba(234, 223, 201, 0.75) 50%,
+      rgba(234, 223, 201, 0) 100%
+    );
+    background-size: 60% 100%;
+    background-repeat: no-repeat;
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  .hide-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* --- Overlay + panel motion for dialogs (hand-rolled, no plugin) ------- */
+  .overlay-in {
+    animation: overlay-in 0.2s ease both;
+  }
+
+  .overlay-in[data-state="closed"] {
+    animation: overlay-out 0.15s ease both;
+  }
+
+  .panel-in {
+    animation: panel-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .panel-in[data-state="closed"] {
+    animation: panel-out 0.12s ease both;
+  }
+
+  .menu-in {
+    animation: menu-in 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes overlay-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -46%) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  }
+
+  @keyframes panel-out {
+    from {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translate(-50%, -48%) scale(0.98);
+    }
+  }
+
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
 }
