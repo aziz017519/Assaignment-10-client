@@ -13,6 +13,7 @@ export const endpoints = {
     update: (id: string) => `/packages/${id}`,
     remove: (id: string) => `/packages/${id}`,
     mine: (query = "") => `/packages/manager${query}`,
+    admin: (query = "") => `/packages/admin${query}`,
     stats: (id: string) => `/packages/${id}/stats`,
   },
 

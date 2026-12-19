@@ -41,6 +41,7 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
   ],
   admin: [
     { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard },
+    { href: "/dashboard/admin/packages", label: "Packages", icon: Package },
     { href: "/dashboard/admin/managers", label: "Catering partners", icon: Briefcase },
     { href: "/dashboard/admin/customers", label: "Customers", icon: Users },
     { href: "/dashboard/admin/bookings", label: "All bookings", icon: CalendarCheck },
