@@ -1,0 +1,81 @@
+"use client";
+
+import { createAuthClient } from "better-auth/react";
+import { inferAdditionalFields, jwtClient } from "better-auth/client/plugins";
+
+/**
+ * Better Auth client (browser side). `jwtClient` mirrors the server JWT
+ * plugin; `inferAdditionalFields` gives `session.user.role` / `.status`
+ * proper TypeScript types without widening the whole client.
+ */
+export const authClient = createAuthClient({
+  baseURL: process.env.NEXT_PUBLIC_APP_URL || "",
+  plugins: [
+    inferAdditionalFields({
+      user: {
+        role: {
+          type: "string",
+          defaultValue: "customer",
+          input: false,
+        },
+        status: {
+          type: "string",
+          defaultValue: "active",
+          input: false,
+        },
+        phone: { type: "string", required: false },
+        businessInfo: { type: "json", required: false },
+      },
+    }),
+    jwtClient(),
+  ],
+});
+
+const TOKEN_ENDPOINT = "/api/auth/token";
+const TOKEN_CACHE_MS = 4 * 60 * 1000; // re-fetch well before the session rotates
+
+let cachedToken: { value: string; at: number } | null = null;
+
+/**
+ * Returns the signed JWT for the current session (or `null` when signed out).
+ * The JWT plugin exposes GET /api/auth/token which signs a fresh token from
+ * the session cookie.
+ */
+export async function getToken(options?: { fresh?: boolean }): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+
+  if (
+    !options?.fresh &&
+    cachedToken &&
+    Date.now() - cachedToken.at < TOKEN_CACHE_MS
+  ) {
+    return cachedToken.value;
+  }
+
+  try {
+    const res = await fetch(TOKEN_ENDPOINT, {
+      credentials: "include",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      cachedToken = null;
+      return null;
+    }
+    const json = (await res.json()) as { token?: string };
+    const token = json?.token ?? null;
+    cachedToken = token ? { value: token, at: Date.now() } : null;
+    return token;
+  } catch {
+    cachedToken = null;
+    return null;
+  }
+}
+
+/** Drop the cached JWT (called on sign-out / role change). */
+export function clearTokenCache() {
+  cachedToken = null;
+}
+
+/** Convenience alias: `await authClientToken()` */
+export const authClientToken = getToken;
