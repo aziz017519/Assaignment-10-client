@@ -72,3 +72,36 @@ export function StatSkeleton() {
     </div>
   );
 }
+
+/** Detail page skeleton: header + two-column info panels. */
+export function DetailSkeleton() {
+  return (
+    <div className="space-y-5" aria-hidden>
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-8 w-72 max-w-full" />
+        <Skeleton className="h-5 w-48" />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-4 rounded-xl border border-border bg-card p-6">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+        <div className="space-y-3 rounded-xl border border-border bg-card p-6">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-11 w-full" />
+        </div>
+      </div>
+      <div className="space-y-3 rounded-xl border border-border bg-card p-6">
+        <Skeleton className="h-5 w-36" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-4/5" />
+      </div>
+    </div>
+  );
+}

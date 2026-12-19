@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "framer-motion";
 
 let browserQueryClient: QueryClient | undefined;
 
@@ -23,5 +24,9 @@ function getQueryClient() {
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(getQueryClient);
 
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </MotionConfig>
+  );
 }

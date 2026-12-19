@@ -303,4 +303,37 @@
       transform: translateY(0) scale(1);
     }
   }
+
+  /* Skip link: off-screen until focused via keyboard. */
+  .skip-link {
+    position: fixed;
+    left: 1rem;
+    top: 1rem;
+    z-index: 100;
+    transform: translateY(-300%);
+    border-radius: 0.5rem;
+    background-color: #751a36;
+    padding: 0.6rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    transition: transform 0.15s ease;
+  }
+
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+}
+
+/* Respect users who prefer reduced motion: collapse CSS animations and
+   smooth scrolling (Framer Motion honours it via MotionConfig). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
