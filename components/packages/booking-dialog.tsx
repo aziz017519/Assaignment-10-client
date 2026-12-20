@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -68,15 +68,6 @@ function bookingSchema(minGuests: number, maxGuests?: number) {
 
 type BookingValues = z.infer<ReturnType<typeof bookingSchema>>;
 
-/** TEMP instrumentation helper — mirrors lib/api.ts resolveUrl for logging. */
-function resolveUrlForLog(path: string) {
-  const base = (
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
-  ).replace(/\/+$/, "");
-  if (/^https?:\/\//i.test(path)) return path;
-  return base + (path.startsWith("/") ? path : `/${path}`);
-}
-
 /**
  * Booking request form.
  *
@@ -99,7 +90,6 @@ export function BookingDialog({ pkg }: { pkg: Package }) {
     handleSubmit,
     watch,
     reset,
-    getValues,
     formState: { errors },
   } = useForm<BookingValues>({
     resolver: zodResolver(schema),
@@ -129,27 +119,11 @@ export function BookingDialog({ pkg }: { pkg: Package }) {
         // No amount/total is sent — the server derives it from the
         // package's pricePerPerson stored in the database.
       };
-      const url = resolveUrlForLog(endpoints.bookings.create);
-      console.log("[BOOKING] (c) FETCH ->", JSON.stringify({
-        url,
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer <redacted>" },
-        body,
-      }));
-      try {
-        const res = await api.post(endpoints.bookings.create, body, { quiet: true });
-        console.log("[BOOKING] (d) RESPONSE OK:", JSON.stringify(res).slice(0, 600));
-        return res;
-      } catch (err) {
-        const e = err as ApiError;
-        console.log("[BOOKING] (e) CATCH status=" + e?.status + " message=" + e?.message);
-        throw err;
-      }
+      return api.post(endpoints.bookings.create, body, { quiet: true });
     },
     onSuccess: (res) => {
       const created = (res as { data?: { id?: string } })?.data;
-      console.log("[BOOKING] onSuccess id=" + created?.id + " -> redirect");
-      toast.success("Booking request submitted.");
+      toast.success("Booking request submitted");
       reset();
       setOpen(false);
       // Real route: /dashboard/customer/bookings (there is no /dashboard/bookings).
@@ -186,82 +160,96 @@ export function BookingDialog({ pkg }: { pkg: Package }) {
   };
 
   const onSubmit = (values: BookingValues) => {
-    console.log("[BOOKING] (a) handler START", { values, isPending: mutation.isPending, session: !!session });
     if (mutation.isPending) return; // guard against double submit
     if (!session) {
-      console.log("[BOOKING] (c) NO SESSION -> redirect to login");
       requireSignIn();
       return;
     }
-    console.log("[BOOKING] (b) validation PASSED, calling mutate");
     mutation.mutate(values);
   };
 
   const onInvalid = (fieldErrors: FieldErrors<BookingValues>) => {
-    // NEVER JSON.stringify(fieldErrors): react-hook-form attaches DOM `ref`
-    // elements (select/option/input) to each error, which are circular
-    // (element -> __reactFiber -> FiberNode -> stateNode -> element).
-    const summary = Object.fromEntries(
-      Object.entries(fieldErrors).map(([field, err]) => [
-        field,
-        err?.message ?? err?.type ?? "invalid",
-      ]),
-    );
-    console.log("[BOOKING] validation FAILED:", summary);
-    const values = getValues();
-    console.log(
-      "[BOOKING] values:",
-      Object.fromEntries(
-        Object.entries(values).map(([k, v]) => [
-          k,
-          `${JSON.stringify(v) ?? String(v)} (${typeof v})`,
-        ]),
-      ),
-    );
+    // NOTE: never JSON.stringify(fieldErrors) — react-hook-form attaches DOM
+    // `ref` elements to each error, which are circular structures.
+    // The inline `Field` errors already show the per-field messages.
+    void fieldErrors;
     toast.error("Please fix the highlighted fields");
   };
 
   const minDate = tomorrow();
 
+  // Managers/admins manage catering operations — booking is customer-only.
+  const userRole = (session?.user as { role?: string } | undefined)?.role;
+  const staffAccount = userRole === "manager" || userRole === "admin";
+
+  // If the role resolves to staff after the dialog opened (session was still
+  // loading), close it — only customers may submit a booking request.
+  useEffect(() => {
+    if (open && staffAccount) setOpen(false);
+  }, [open, staffAccount]);
+
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        // Not signed in? Send to sign-in with a return URL instead of
+        // opening a form the user cannot submit.
+        if (next && !sessionPending && !session) {
+          requireSignIn();
+          return;
+        }
         setOpen(next);
-        if (next) requireSignIn();
       }}
     >
-      <DialogTrigger asChild>
-        <Button size="lg" className="w-full">
-          Book this package
+      {staffAccount ? (
+        <Button size="lg" className="w-full" disabled>
+          Only customers can book packages
         </Button>
-      </DialogTrigger>
+      ) : (
+        <DialogTrigger asChild>
+          <Button size="lg" className="w-full">
+            Book this package
+          </Button>
+        </DialogTrigger>
+      )}
 
-      <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>Book “{pkg.name}”</DialogTitle>
-          <DialogDescription>
-            Send a booking request — the caterer confirms availability before
-            any payment.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        size="lg"
+        className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0"
+      >
+        <div className="shrink-0 px-6 pt-6">
+          <DialogHeader>
+            <DialogTitle>Book “{pkg.name}”</DialogTitle>
+            <DialogDescription>
+              Send a booking request — the caterer confirms availability
+              before any payment.
+            </DialogDescription>
+          </DialogHeader>
+        </div>
 
-        {!session && !sessionPending ? (
-          <div className="rounded-lg border border-saffron-200 bg-saffron-50 p-4 text-sm text-saffron-800">
-            Please{" "}
-            <button
-              type="button"
-              onClick={requireSignIn}
-              className="font-semibold underline underline-offset-2"
-            >
-              sign in
-            </button>{" "}
-            to complete your booking.
-          </div>
-        ) : null}
+        <form
+          onSubmit={handleSubmit(onSubmit, onInvalid)}
+          className="flex min-h-0 flex-1 flex-col"
+          noValidate
+        >
+          {/* Scrollable body */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+            {!session && !sessionPending ? (
+              <div className="mb-4 rounded-lg border border-saffron-200 bg-saffron-50 p-4 text-sm text-saffron-800">
+                Please{" "}
+                <button
+                  type="button"
+                  onClick={requireSignIn}
+                  className="font-semibold underline underline-offset-2"
+                >
+                  sign in
+                </button>{" "}
+                to complete your booking.
+              </div>
+            ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
-          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Event type" htmlFor="eventType" error={errors.eventType?.message} required>
               <div className="relative">
                 <select
@@ -362,40 +350,45 @@ export function BookingDialog({ pkg }: { pkg: Package }) {
             </div>
             <p className="mt-1.5 flex items-start gap-1.5 text-xs text-burgundy-800/80">
               <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              {guests > 0
-                ? `${guests} guests × ${formatCurrency(pkg.pricePerPerson)} per person. Final amount is confirmed by the caterer before payment.`
-                : "Enter your guest count to see an estimate."}
+              Estimated total = price per person x guests. The server
+              calculates the final amount from the package price.
             </p>
           </div>
+            </div>
+          </div>
 
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={mutation.isPending || sessionPending}>
-              {mutation.isPending ? (
-                <>
-                  <Spinner className="mr-2 size-4" /> Sending request…
-                </>
-              ) : (
-                <>
-                  <CalendarDays className="mr-2 size-4" /> Request booking
-                </>
-              )}
-            </Button>
+          {/* Sticky footer — stays visible while the body scrolls. */}
+          <div className="shrink-0 border-t border-border bg-card px-6 py-4">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+                disabled={mutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={mutation.isPending || sessionPending}>
+                {mutation.isPending ? (
+                  <>
+                    <Spinner className="mr-2 size-4" /> Sending request…
+                  </>
+                ) : (
+                  <>
+                    <CalendarDays className="mr-2 size-4" /> Request booking
+                  </>
+                )}
+              </Button>
+            </div>
+
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+              <MapPin className="size-3.5" aria-hidden />
+              <Users className="size-3.5" aria-hidden />
+              No payment is needed now. You pay the full amount only after
+              the catering service is completed.
+            </p>
           </div>
         </form>
-
-        <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-          <MapPin className="size-3.5" aria-hidden />
-          <Users className="size-3.5" aria-hidden />
-          No payment is taken until the caterer confirms.
-        </p>
       </DialogContent>
     </Dialog>
   );

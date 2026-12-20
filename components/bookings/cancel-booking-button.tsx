@@ -24,10 +24,14 @@ export function CancelBookingButton({
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
+    // Cancelling = status transition to "Cancelled"; the server allows it
+    // only for the booking's own customer (TRANSITIONS + role check).
     mutationFn: () =>
-      api.post(endpoints.bookings.cancel(bookingId), undefined, {
-        redirectOn403: false,
-      }),
+      api.patch(
+        endpoints.bookings.updateStatus(bookingId),
+        { status: "Cancelled" },
+        { redirectOn403: false },
+      ),
     onSuccess: () => {
       toast.success("Booking cancelled");
       setOpen(false);

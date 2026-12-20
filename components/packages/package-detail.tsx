@@ -383,7 +383,7 @@ export function PackageDetail({ id }: { id: string }) {
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">Payment</dt>
                   <dd className="font-semibold text-ink-900">
-                    After confirmation
+                    After service completion
                   </dd>
                 </div>
               </dl>
@@ -393,8 +393,8 @@ export function PackageDetail({ id }: { id: string }) {
               </div>
 
               <p className="mt-3 text-center text-xs text-muted-foreground">
-                Estimated totals are indicative — the caterer confirms the
-                final amount.
+                Estimated totals are indicative. The server calculates the
+                final amount from the package price.
               </p>
             </div>
           </aside>

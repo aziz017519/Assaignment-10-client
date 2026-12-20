@@ -30,11 +30,15 @@ export const endpoints = {
     list: (query = "") => `/bookings${query}`,
     detail: (id: string) => `/bookings/${id}`,
     create: "/bookings",
-    cancel: (id: string) => `/bookings/${id}/cancel`,
+    // Cancelling and every workflow transition go through PATCH /bookings/:id/status
+    // (there are no /cancel or /advance routes on the server).
     updateStatus: (id: string) => `/bookings/${id}/status`,
-    advance: (id: string) => `/bookings/${id}/advance`,
-    mine: (query = "") => `/bookings/my${query}`,
-    manager: (query = "") => `/bookings/manager${query}`,
+    // Role-scoped list: GET /bookings returns own bookings for customers,
+    // own-package bookings for managers, everything for admins.
+    // (There is no /bookings/my or /bookings/manager — those would match
+    // the /:id route and fail validation with "Invalid id".)
+    mine: (query = "") => `/bookings${query}`,
+    manager: (query = "") => `/bookings${query}`,
     review: (id: string) => `/bookings/${id}/review`,
   },
 
