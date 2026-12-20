@@ -271,25 +271,30 @@
     }
   }
 
+  /* NOTE: these panels are centered by Tailwind's -translate-x-1/2
+     -translate-y-1/2, which in Tailwind v4 sets the standalone `translate`
+     property. Animating `transform: translate(...)` here would COMPOSE with
+     that and double the offset (dialog pushed off-screen). Animate only
+     opacity + scale so centering stays in the `translate` property. */
   @keyframes panel-in {
     from {
       opacity: 0;
-      transform: translate(-50%, -46%) scale(0.97);
+      transform: scale(0.97);
     }
     to {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      transform: scale(1);
     }
   }
 
   @keyframes panel-out {
     from {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      transform: scale(1);
     }
     to {
       opacity: 0;
-      transform: translate(-50%, -48%) scale(0.98);
+      transform: scale(0.98);
     }
   }
 

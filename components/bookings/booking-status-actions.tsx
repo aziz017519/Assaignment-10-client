@@ -17,8 +17,7 @@ interface ActionDef {
   shortLabel?: string;
   icon: React.ComponentType<{ className?: string }>;
   variant?: "default" | "outline" | "ghost" | "destructive";
-  mode: "status" | "advance";
-  status?: Booking["status"];
+  status: NonNullable<Booking["status"]>;
   confirm?: { title: string; description: string };
 }
 
@@ -32,7 +31,6 @@ function actionsFor(status: Booking["status"]): ActionDef[] {
           label: "Confirm booking",
           shortLabel: "Confirm",
           icon: ThumbsUp,
-          mode: "status",
           status: "Confirmed",
         },
         {
@@ -41,7 +39,6 @@ function actionsFor(status: Booking["status"]): ActionDef[] {
           shortLabel: "Reject",
           icon: ThumbsDown,
           variant: "destructive",
-          mode: "status",
           status: "Rejected",
           confirm: {
             title: "Reject this booking?",
@@ -57,7 +54,7 @@ function actionsFor(status: Booking["status"]): ActionDef[] {
           label: "Start preparation",
           shortLabel: "Prepare",
           icon: ChefHat,
-          mode: "advance",
+          status: "Preparation",
         },
       ];
     case "Preparation":
@@ -67,7 +64,7 @@ function actionsFor(status: Booking["status"]): ActionDef[] {
           label: "Start service",
           shortLabel: "Start",
           icon: Play,
-          mode: "advance",
+          status: "In Progress",
         },
       ];
     case "In Progress":
@@ -77,7 +74,7 @@ function actionsFor(status: Booking["status"]): ActionDef[] {
           label: "Mark completed",
           shortLabel: "Complete",
           icon: CheckCircle2,
-          mode: "advance",
+          status: "Completed",
         },
       ];
     default:
@@ -88,8 +85,9 @@ function actionsFor(status: Booking["status"]): ActionDef[] {
 /**
  * Buttons that drive a booking through the manager workflow:
  * Pending → Confirmed → Preparation → In Progress → Completed
- * (plus Reject from Pending). Uses /status for direct jumps and
- * /advance for one-step transitions.
+ * (plus Reject from Pending). Every transition goes through the server's
+ * PATCH /bookings/:id/status route, which validates the transition and the
+ * actor's role.
  */
 export function BookingStatusActions({
   booking,
@@ -109,22 +107,18 @@ export function BookingStatusActions({
 
   const mutation = useMutation({
     mutationFn: (action: ActionDef) =>
-      action.mode === "status"
-        ? api.post(
-            endpoints.bookings.updateStatus(id),
-            { status: action.status },
-            { redirectOn403: false },
-          )
-        : api.post(endpoints.bookings.advance(id), undefined, {
-            redirectOn403: false,
-          }),
+      api.patch(
+        endpoints.bookings.updateStatus(id),
+        { status: action.status },
+        { redirectOn403: false },
+      ),
     onSuccess: (_data, action) => {
       toast.success(
-        action.mode === "status"
-          ? action.status === "Rejected"
-            ? "Booking rejected"
-            : "Booking confirmed"
-          : `Moved to ${action.label.replace(/^Start |^Mark /, "").toLowerCase()}`,
+        action.status === "Rejected"
+          ? "Booking rejected"
+          : action.status === "Confirmed"
+            ? "Booking confirmed"
+            : `Moved to ${action.label.replace(/^Start |^Mark /, "").toLowerCase()}`,
       );
       setConfirming(null);
       void queryClient.invalidateQueries({ queryKey: ["bookings"] });
