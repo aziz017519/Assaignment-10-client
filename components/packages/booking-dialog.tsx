@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
@@ -99,6 +99,7 @@ export function BookingDialog({ pkg }: { pkg: Package }) {
     handleSubmit,
     watch,
     reset,
+    getValues,
     formState: { errors },
   } = useForm<BookingValues>({
     resolver: zodResolver(schema),
@@ -196,8 +197,28 @@ export function BookingDialog({ pkg }: { pkg: Package }) {
     mutation.mutate(values);
   };
 
-  const onInvalid = (fieldErrors: unknown) => {
-    console.log("[BOOKING] (b) validation FAILED -> errors:", JSON.stringify(fieldErrors));
+  const onInvalid = (fieldErrors: FieldErrors<BookingValues>) => {
+    // NEVER JSON.stringify(fieldErrors): react-hook-form attaches DOM `ref`
+    // elements (select/option/input) to each error, which are circular
+    // (element -> __reactFiber -> FiberNode -> stateNode -> element).
+    const summary = Object.fromEntries(
+      Object.entries(fieldErrors).map(([field, err]) => [
+        field,
+        err?.message ?? err?.type ?? "invalid",
+      ]),
+    );
+    console.log("[BOOKING] validation FAILED:", summary);
+    const values = getValues();
+    console.log(
+      "[BOOKING] values:",
+      Object.fromEntries(
+        Object.entries(values).map(([k, v]) => [
+          k,
+          `${JSON.stringify(v) ?? String(v)} (${typeof v})`,
+        ]),
+      ),
+    );
+    toast.error("Please fix the highlighted fields");
   };
 
   const minDate = tomorrow();
