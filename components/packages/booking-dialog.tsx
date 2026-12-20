@@ -8,7 +8,7 @@ import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
 import { CalendarDays, MapPin, Users, Info } from "lucide-react";
 import toast from "react-hot-toast";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { authClient } from "@/lib/auth-client";
 import { formatCurrency } from "@/lib/utils";
@@ -68,6 +68,15 @@ function bookingSchema(minGuests: number, maxGuests?: number) {
 
 type BookingValues = z.infer<ReturnType<typeof bookingSchema>>;
 
+/** TEMP instrumentation helper — mirrors lib/api.ts resolveUrl for logging. */
+function resolveUrlForLog(path: string) {
+  const base = (
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
+  ).replace(/\/+$/, "");
+  if (/^https?:\/\//i.test(path)) return path;
+  return base + (path.startsWith("/") ? path : `/${path}`);
+}
+
 /**
  * Booking request form.
  *
@@ -107,36 +116,88 @@ export function BookingDialog({ pkg }: { pkg: Package }) {
   const estimatedTotal = guests * (pkg.pricePerPerson || 0);
 
   const mutation = useMutation({
-    mutationFn: (values: BookingValues) =>
-      api.post(endpoints.bookings.create, {
+    mutationFn: async (values: BookingValues) => {
+      const body = {
         packageId: pkg.id ?? pkg._id,
         eventType: values.eventType,
         eventDate: values.eventDate,
-        guests: values.guests,
+        // The API schema field is `guestCount` (not `guests`).
+        guestCount: values.guests,
         location: values.location,
-        specialInstructions: values.specialInstructions?.trim() || undefined,
-        // NOTE: no `amount` — the server calculates the total.
-      }),
-    onSuccess: () => {
-      toast.success("Booking request sent! Track it from your dashboard.");
+        specialInstructions: values.specialInstructions?.trim() || "",
+        // No amount/total is sent — the server derives it from the
+        // package's pricePerPerson stored in the database.
+      };
+      const url = resolveUrlForLog(endpoints.bookings.create);
+      console.log("[BOOKING] (c) FETCH ->", JSON.stringify({
+        url,
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer <redacted>" },
+        body,
+      }));
+      try {
+        const res = await api.post(endpoints.bookings.create, body, { quiet: true });
+        console.log("[BOOKING] (d) RESPONSE OK:", JSON.stringify(res).slice(0, 600));
+        return res;
+      } catch (err) {
+        const e = err as ApiError;
+        console.log("[BOOKING] (e) CATCH status=" + e?.status + " message=" + e?.message);
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
+      const created = (res as { data?: { id?: string } })?.data;
+      console.log("[BOOKING] onSuccess id=" + created?.id + " -> redirect");
+      toast.success("Booking request submitted.");
       reset();
       setOpen(false);
-      router.push("/dashboard/bookings");
+      // Real route: /dashboard/customer/bookings (there is no /dashboard/bookings).
+      router.push(
+        created?.id
+          ? `/dashboard/customer/bookings/${created.id}`
+          : "/dashboard/customer/bookings"
+      );
+      router.refresh();
+    },
+    onError: (error) => {
+      // Session expired mid-flight: send the user back to sign in and return
+      // them to this package (quiet mode suppressed the global 401 handler).
+      if (error instanceof ApiError && error.status === 401) {
+        setOpen(false);
+        requireSignIn();
+        return;
+      }
+      // Keep the modal open and show the exact server message.
+      const message =
+        error instanceof ApiError && error.message
+          ? error.message
+          : "We couldn't send your booking request. Please try again.";
+      toast.error(message);
     },
   });
 
+  const packagePath = `/packages/${pkg.id ?? pkg._id}`;
+
   const requireSignIn = () => {
     if (session) return;
-    const next = encodeURIComponent(`/packages/${pkg.id ?? pkg._id}`);
+    const next = encodeURIComponent(packagePath);
     router.push(`/login?next=${next}`);
   };
 
   const onSubmit = (values: BookingValues) => {
+    console.log("[BOOKING] (a) handler START", { values, isPending: mutation.isPending, session: !!session });
+    if (mutation.isPending) return; // guard against double submit
     if (!session) {
+      console.log("[BOOKING] (c) NO SESSION -> redirect to login");
       requireSignIn();
       return;
     }
+    console.log("[BOOKING] (b) validation PASSED, calling mutate");
     mutation.mutate(values);
+  };
+
+  const onInvalid = (fieldErrors: unknown) => {
+    console.log("[BOOKING] (b) validation FAILED -> errors:", JSON.stringify(fieldErrors));
   };
 
   const minDate = tomorrow();
@@ -178,7 +239,7 @@ export function BookingDialog({ pkg }: { pkg: Package }) {
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Event type" htmlFor="eventType" error={errors.eventType?.message} required>
               <div className="relative">
