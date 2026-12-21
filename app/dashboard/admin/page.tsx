@@ -1,40 +1,10 @@
-"use client";
+﻿import { AdminOverview } from "@/components/admin/overview";
 
-import { Briefcase, Users, CalendarCheck, BarChart3 } from "lucide-react";
-import { RoleOverview } from "@/components/dashboard/role-overview";
+// RoleGuard renders its session fallback on the server pass, so this route
+// can't be proven instant — opt the segment out of the dev-time validation
+// (same pattern as the role layout opt-outs).
+export const instant = false;
 
 export default function AdminOverviewPage() {
-  return (
-    <RoleOverview
-      role="admin"
-      headline="Control center"
-      description="Oversee the whole platform: partners, customers, bookings and revenue at a glance."
-      actions={[
-        {
-          href: "/dashboard/admin/managers",
-          label: "Catering partners",
-          description: "Approve managers and keep business profiles healthy.",
-          icon: Briefcase,
-        },
-        {
-          href: "/dashboard/admin/customers",
-          label: "Customers",
-          description: "Browse accounts, roles and customer activity.",
-          icon: Users,
-        },
-        {
-          href: "/dashboard/admin/bookings",
-          label: "All bookings",
-          description: "Monitor every request across the platform.",
-          icon: CalendarCheck,
-        },
-        {
-          href: "/dashboard/admin/stats",
-          label: "Analytics",
-          description: "Revenue trends, booking funnels and popular packages.",
-          icon: BarChart3,
-        },
-      ]}
-    />
-  );
+  return <AdminOverview />;
 }
