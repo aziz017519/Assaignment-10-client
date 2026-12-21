@@ -24,10 +24,17 @@ export function UserActions({
   user,
   queryKey,
   allowRoleChange = true,
+  roleChangeDisabledReason,
+  statusEndpoint,
 }: {
   user: { id: string; name: string; role: Role; status: UserStatus };
   queryKey: unknown[];
+  /** Hide the role control entirely (e.g. managers don't expose it). */
   allowRoleChange?: boolean;
+  /** Shown greyed-out with a tooltip — e.g. "you can't change your own role". */
+  roleChangeDisabledReason?: string;
+  /** Override the status endpoint (admins use /admin/managers/:id/status). */
+  statusEndpoint?: string;
 }) {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const queryClient = useQueryClient();
@@ -36,7 +43,7 @@ export function UserActions({
     mutationFn: (action: PendingAction) =>
       action.kind === "status"
         ? api.patch(
-            endpoints.users.updateStatus(user.id),
+            statusEndpoint ?? endpoints.users.updateStatus(user.id),
             { status: action.status },
             { redirectOn403: false },
           )
@@ -115,6 +122,8 @@ export function UserActions({
             <Select
               aria-label={`Change role for ${user.name}`}
               value={user.role}
+              disabled={Boolean(roleChangeDisabledReason)}
+              title={roleChangeDisabledReason}
               onChange={(event) =>
                 setPending({ kind: "role", role: event.target.value as Role })
               }

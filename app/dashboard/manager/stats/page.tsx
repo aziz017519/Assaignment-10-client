@@ -1,6 +1,6 @@
 "use client";
 
-import { Wallet, CalendarCheck, Package, Star } from "lucide-react";
+import { Wallet, CalendarCheck, Package, Check } from "lucide-react";
 import { StatsDashboard } from "@/components/charts/stats-dashboard";
 
 export default function ManagerStatsPage() {
@@ -20,19 +20,19 @@ export default function ManagerStatsPage() {
         {
           icon: CalendarCheck,
           label: "Bookings",
-          keys: ["totalBookings", "bookings", "bookingCount"],
+          keys: ["bookingRequests", "totalBookings", "bookings", "bookingCount"],
           tone: "herb",
         },
         {
           icon: Package,
           label: "Active packages",
-          keys: ["totalPackages", "packages", "packageCount", "activePackages"],
+          keys: ["packages", "totalPackages", "packageCount", "activePackages"],
           tone: "saffron",
         },
         {
-          icon: Star,
-          label: "Reviews",
-          keys: ["totalReviews", "reviews", "reviewCount"],
+          icon: Check,
+          label: "Completed events",
+          keys: ["completed", "completedEvents"],
           tone: "burgundy",
         },
       ]}

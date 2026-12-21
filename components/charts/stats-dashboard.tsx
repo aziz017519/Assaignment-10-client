@@ -1,62 +1,55 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { formatCurrency } from "@/lib/utils";
-import { pickNumber, toNamedValues, toRevenueSeries, toStatusSlices } from "@/lib/charts";
+import { pickNumber, toNamedValues, toStatusSlices } from "@/lib/charts";
 import { RevenueChart } from "@/components/charts/revenue-chart";
 import { StatusDonut } from "@/components/charts/status-donut";
 import { PopularPackagesChart } from "@/components/charts/popular-packages-chart";
+import { StatCard, type StatCardSpec } from "@/components/charts/stat-card";
 import { StatSkeleton } from "@/components/ui/skeleton";
+import { QueryError } from "@/components/admin/list-tools";
 
-export type StatTone = "burgundy" | "herb" | "saffron";
+export type { StatTone, StatCardSpec } from "@/components/charts/stat-card";
 
-export interface StatCardSpec {
-  icon: LucideIcon;
-  label: string;
-  /** Candidate keys on the summary payload, first hit wins. */
-  keys: string[];
-  tone?: StatTone;
-  /** "currency" formats with ৳, otherwise toLocaleString(). */
-  format?: "currency";
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+interface MonthlyRow {
+  year?: number;
+  month?: number;
+  total?: number;
+  count?: number;
 }
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  tone?: StatTone;
-}) {
-  const tones: Record<StatTone, string> = {
-    burgundy: "bg-burgundy-50 text-burgundy-700",
-    herb: "bg-herb-50 text-herb-600",
-    saffron: "bg-saffron-50 text-saffron-700",
-  };
-  return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
-      <span
-        className={`inline-flex size-9 items-center justify-center rounded-full ${tones[tone ?? "burgundy"]}`}
-      >
-        <Icon className="size-4.5" aria-hidden />
-      </span>
-      <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-ink-400">
-        {label}
-      </p>
-      <p className="font-display text-2xl font-semibold text-ink-900">{value}</p>
-    </div>
-  );
+interface AnalyticsPayload {
+  /** Manager/customer payloads nest headline numbers under `totals`. */
+  totals?: Record<string, unknown>;
+  monthlyRevenue?: MonthlyRow[];
+  bookingStatusDistribution?: { status?: string; count?: number }[];
+  popularPackages?: { name?: string; bookings?: number }[];
 }
 
 /**
  * Shared analytics body: headline stat cards + revenue/status/popular charts.
- * `scope` is forwarded to the stats endpoints as ?scope=admin|manager.
+ *
+ * One call to the role-aware `GET /api/analytics` powers every chart. The
+ * legacy `/stats/*` routes do not exist on the server — this component used
+ * to hit four 404s.
  */
 export function StatsDashboard({
   scope,
@@ -70,38 +63,35 @@ export function StatsDashboard({
   revenueScope: string;
   statusScope: string;
 }) {
-  const query = { retry: 1 as const };
-
-  const stats = useQuery({
-    queryKey: ["stats", scope],
-    queryFn: () => api.get(endpoints.stats.admin(`?scope=${scope}`)),
-    ...query,
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: ["analytics", scope],
+    queryFn: () => api.get<AnalyticsPayload>(endpoints.analytics),
+    retry: 1,
   });
 
-  const revenue = useQuery({
-    queryKey: ["stats", "revenue", scope],
-    queryFn: () => api.get(endpoints.stats.monthlyRevenue(`?scope=${scope}`)),
-    ...query,
-  });
+  const summary = data?.totals ?? data ?? {};
+  const revenuePoints = (data?.monthlyRevenue ?? []).map((row) => ({
+    label:
+      row.month && row.month >= 1 && row.month <= 12
+        ? MONTHS[row.month - 1]
+        : String(row.month ?? ""),
+    value: Number(row.total ?? 0),
+  }));
 
-  const status = useQuery({
-    queryKey: ["stats", "status", scope],
-    queryFn: () => api.get(endpoints.stats.statusDistribution(`?scope=${scope}`)),
-    ...query,
-  });
-
-  const popular = useQuery({
-    queryKey: ["stats", "popular", scope],
-    queryFn: () => api.get(endpoints.stats.popularPackages(`?scope=${scope}`)),
-    ...query,
-  });
-
-  const summary = stats.data;
+  if (isError) {
+    return (
+      <QueryError
+        title="We couldn't load your analytics"
+        description="The stats service didn't respond. Try again in a moment."
+        onRetry={() => void refetch()}
+      />
+    );
+  }
 
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.isPending ? (
+        {isPending ? (
           cards.map((card) => <StatSkeleton key={card.label} />)
         ) : (
           cards.map((card) => (
@@ -122,20 +112,20 @@ export function StatsDashboard({
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <RevenueChart
-          points={toRevenueSeries(revenue.data)}
-          isLoading={revenue.isPending}
+          points={revenuePoints}
+          isLoading={isPending}
           scope={revenueScope}
         />
         <StatusDonut
-          slices={toStatusSlices(status.data)}
-          isLoading={status.isPending}
+          slices={toStatusSlices(data?.bookingStatusDistribution ?? [])}
+          isLoading={isPending}
           scope={statusScope}
         />
       </div>
 
       <PopularPackagesChart
-        items={toNamedValues(popular.data)}
-        isLoading={popular.isPending}
+        items={toNamedValues(data?.popularPackages ?? [])}
+        isLoading={isPending}
         metric="bookings"
       />
     </div>

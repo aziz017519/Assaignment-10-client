@@ -50,6 +50,10 @@ const STATUS_VARIANT: Record<string, VariantProps<typeof badgeVariants>["variant
   active: "success",
   inactive: "destructive",
   hidden: "muted",
+  published: "success",
+  draft: "muted",
+  succeeded: "success",
+  flagged: "destructive",
 };
 
 export function StatusBadge({

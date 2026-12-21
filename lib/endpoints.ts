@@ -74,8 +74,10 @@ export const endpoints = {
 
   // Users / managers / customers
   users: {
-    me: "/users/me",
-    updateProfile: (id: string) => `/users/${id}`,
+    // Profile read/update live at /users/profile — there is no /users/me
+    // or GET /users/:id route on the server.
+    me: "/users/profile",
+    updateProfile: "/users/profile",
     managers: (query = "") => `/users/managers${query}`,
     customers: (query = "") => `/users/customers${query}`,
     createManager: "/users/managers",
@@ -84,15 +86,57 @@ export const endpoints = {
     detail: (id: string) => `/users/${id}`,
   },
 
-  // Analytics / dashboards
-  stats: {
-    customer: (query = "") => `/stats/customer${query}`,
-    manager: (query = "") => `/stats/manager${query}`,
-    admin: (query = "") => `/stats/admin${query}`,
-    monthlyRevenue: (query = "") => `/stats/revenue/monthly${query}`,
-    statusDistribution: (query = "") => `/stats/bookings/status${query}`,
-    popularPackages: (query = "") => `/stats/packages/popular${query}`,
+  // Admin — every route is verifyJWT + requireRole("admin") on the server.
+  // All admin list responses are paginated: { data, total, page, totalPages }.
+  admin: {
+    // Overview
+    stats: "/admin/stats",
+    analytics: "/admin/analytics",
+
+    // Managers (search/status/page) + create-or-authorize + detail + status
+    managers: (query = "") => `/admin/managers${query}`,
+    createManager: "/admin/managers",
+    managerDetail: (id: string) => `/admin/managers/${id}`,
+    managerStatus: (id: string) => `/admin/managers/${id}/status`,
+
+    // Customers (search/page) + detail; role changes go through /admin/users
+    customers: (query = "") => `/admin/customers${query}`,
+    customerDetail: (id: string) => `/admin/customers/${id}`,
+    changeRole: (id: string) => `/admin/users/${id}/role`,
+
+    // Packages (search/category/managerId/visibility/page)
+    packages: (query = "") => `/admin/packages${query}`,
+    packageDetail: (id: string) => `/admin/packages/${id}`,
+    updatePackage: (id: string) => `/admin/packages/${id}`,
+    packageVisibility: (id: string) => `/admin/packages/${id}/visibility`,
+    packageFeatured: (id: string) => `/admin/packages/${id}/featured`,
+    removePackage: (id: string) => `/admin/packages/${id}`,
+
+    // Categories CRUD (public reads stay at /categories)
+    categories: "/admin/categories",
+    createCategory: "/admin/categories",
+    updateCategory: (id: string) => `/admin/categories/${id}`,
+    removeCategory: (id: string) => `/admin/categories/${id}`,
+
+    // Bookings (search by customer, manager/date/status/payment filters)
+    bookings: (query = "") => `/admin/bookings${query}`,
+    bookingDetail: (id: string) => `/admin/bookings/${id}`,
+    flagBooking: (id: string) => `/admin/bookings/${id}/flag`,
+    resolveBooking: (id: string) => `/admin/bookings/${id}/resolve`,
+    cancelBooking: (id: string) => `/admin/bookings/${id}/cancel`,
+
+    // Transactions (status tabs + search) + summary + detail
+    transactions: (query = "") => `/admin/transactions${query}`,
+    transactionSummary: "/admin/transactions/summary",
+    transactionDetail: (id: string) => `/admin/transactions/${id}`,
+
+    // Completed bookings with an unpaid balance
+    awaitingPayment: (query = "") => `/admin/awaiting-payment${query}`,
   },
+
+  // Role-aware analytics (admin / manager / customer) — one endpoint powers
+  // every dashboard's charts. The legacy /stats/* routes do not exist.
+  analytics: "/analytics",
 
   // Misc
   contact: "/contact",
