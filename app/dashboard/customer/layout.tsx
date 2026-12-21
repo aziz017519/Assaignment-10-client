@@ -1,5 +1,5 @@
 import { RoleGuard } from "@/components/guards/role-guard";
-
+export const instant = false;
 export const metadata = { title: "Customer dashboard" };
 
 export default function CustomerDashboardLayout({
