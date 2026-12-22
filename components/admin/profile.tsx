@@ -180,7 +180,7 @@ export function AdminProfile() {
             <Input id="pf-image" type="url" placeholder="https://example.com/avatar.jpg" {...register("image")} />
           </Field>
 
-          {imageValue?.trim() ? (
+          {imageValue?.trim() && /^https?:\/\/\S+$/.test(imageValue.trim()) ? (
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img

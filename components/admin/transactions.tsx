@@ -285,8 +285,11 @@ export function AdminTransactions({ initialTab = "all" }: { initialTab?: string 
     placeholderData: (previous) => previous,
   });
 
+  // Keep the two row shapes separate — awaiting rows and transaction rows
+  // share the table chrome but not their fields.
   const active = isAwaiting ? awaiting : list;
-  const rows = active.data?.items ?? [];
+  const awaitingRows = (isAwaiting ? awaiting.data?.items : null) ?? [];
+  const transactionRows = (!isAwaiting ? list.data?.items : null) ?? [];
   const hasSearch = Boolean(debouncedSearch.trim());
 
   const counts = summary?.counts;
@@ -384,7 +387,7 @@ export function AdminTransactions({ initialTab = "all" }: { initialTab?: string 
         />
       ) : active.isPending ? (
         <TableSkeleton rows={6} cols={6} />
-      ) : rows.length === 0 ? (
+      ) : (isAwaiting ? awaitingRows.length : transactionRows.length) === 0 ? (
         <EmptyState
           icon={Banknote}
           title={
@@ -416,7 +419,7 @@ export function AdminTransactions({ initialTab = "all" }: { initialTab?: string 
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => (
+              {awaitingRows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell>
                     <span className="block font-semibold text-ink-900">
@@ -468,7 +471,7 @@ export function AdminTransactions({ initialTab = "all" }: { initialTab?: string 
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => (
+              {transactionRows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell>
                     <span className="block font-mono text-xs font-semibold text-ink-900">
