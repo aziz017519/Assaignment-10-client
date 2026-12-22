@@ -100,8 +100,9 @@ export function AdminProfile() {
     onSuccess: () => {
       toast.success("Profile updated");
       void queryClient.invalidateQueries({ queryKey: ["users", "profile"] });
-      // Refresh the session so the header dropdown shows the new name/avatar.
-      void refetchSession();
+      // Refresh the session (bypassing better-auth's 5-minute cookie cache)
+      // so the header dropdown shows the new name/avatar immediately.
+      void refetchSession({ query: { disableCookieCache: true } });
     },
   });
 
