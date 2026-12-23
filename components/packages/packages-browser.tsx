@@ -175,32 +175,39 @@ export function PackagesBrowser() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={category}
-              onChange={(event) => setFilter("category", event.target.value)}
-              aria-label="Filter by category"
-              className="w-auto min-w-[10rem] flex-1 lg:flex-none"
-            >
-              <option value="">All categories</option>
-              {(categories ?? []).map((item) => (
-                <option key={item.id} value={item.name.toLowerCase()}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
+            {/* The sized wrapper doubles as the chevron's positioning context:
+                Select keeps `relative w-full` internally, so the arrow sits on
+                the select's own right edge instead of the toolbar's far edge. */}
+            <div className="min-w-[10rem] flex-1 lg:flex-none">
+              <Select
+                value={category}
+                onChange={(event) => setFilter("category", event.target.value)}
+                aria-label="Filter by category"
+                className="w-full"
+              >
+                <option value="">All categories</option>
+                {(categories ?? []).map((item) => (
+                  <option key={item.id} value={item.name.toLowerCase()}>
+                    {item.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
 
-            <Select
-              value={sort}
-              onChange={(event) => setFilter("sort", event.target.value)}
-              aria-label="Sort packages"
-              className="w-auto min-w-[10rem] flex-1 lg:flex-none"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
+            <div className="min-w-[10rem] flex-1 lg:flex-none">
+              <Select
+                value={sort}
+                onChange={(event) => setFilter("sort", event.target.value)}
+                aria-label="Sort packages"
+                className="w-full"
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
         </div>
 
