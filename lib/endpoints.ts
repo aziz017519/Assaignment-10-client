@@ -12,7 +12,7 @@ export const endpoints = {
     create: "/packages",
     update: (id: string) => `/packages/${id}`,
     remove: (id: string) => `/packages/${id}`,
-    mine: (query = "") => `/packages/manager${query}`,
+    mine: (query = "") => `/packages/mine${query}`,
     admin: (query = "") => `/packages/admin${query}`,
     stats: (id: string) => `/packages/${id}/stats`,
   },
@@ -140,5 +140,9 @@ export const endpoints = {
 
   // Misc
   contact: "/contact",
-  aiChat: "/ai/chat",
+
+  // CaterPro Assistant — public chat (no auth). Body: { message, history[] },
+  // response: { reply, packages[] }. The older /ai/chat route still exists on
+  // the server but the client no longer uses it.
+  assistantChat: "/assistant/chat",
 } as const;

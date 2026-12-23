@@ -160,10 +160,12 @@ export function PackageDetail({ id }: { id: string }) {
       : pkg.category?.name || pkg.categoryName;
 
   const menuItems = pkg.menuItems ?? [];
-  const infoList = Array.isArray(pkg.info)
-    ? pkg.info
-    : typeof pkg.info === "string" && pkg.info
-      ? pkg.info.split("\n").filter(Boolean)
+  // The server stores the "Good to know" lines as `additionalInfo` (newline-separated).
+  const rawInfo = pkg.additionalInfo ?? pkg.info;
+  const infoList = Array.isArray(rawInfo)
+    ? rawInfo
+    : typeof rawInfo === "string" && rawInfo
+      ? rawInfo.split("\n").filter(Boolean)
       : [];
 
   const managerName =

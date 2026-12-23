@@ -72,7 +72,7 @@ export default function ManagerPackagesPage() {
   });
 
   const packages = useMemo(() => data ?? [], [data]);
-  const activeCount = packages.filter((pkg) => pkg.status === "active").length;
+  const activeCount = packages.filter((pkg) => pkg.status === "published").length;
 
   return (
     <div className="space-y-5">
@@ -136,7 +136,7 @@ export default function ManagerPackagesPage() {
                       {pkg.maxGuests ? `–${pkg.maxGuests}` : "+"}
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={pkg.status ?? "active"} />
+                      <StatusBadge status={pkg.status ?? "published"} />
                     </TableCell>
                     <TableCell>
                       {pkg.featured || pkg.isFeatured ? (

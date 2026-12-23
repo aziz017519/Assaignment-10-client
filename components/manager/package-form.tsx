@@ -2,13 +2,13 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm, useFieldArray, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { ArrowDown, ArrowUp, Plus, Save, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { unwrapList, type Category, type Package } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -18,15 +18,32 @@ import { Spinner } from "@/components/ui/spinner";
 import { ImageListField } from "@/components/manager/image-list-field";
 import { cn } from "@/lib/utils";
 
+/** Mirrors the server's FOOD_CATEGORIES enum in packages/schemas.js. */
+const FOOD_CATEGORIES = [
+  "Appetizer",
+  "Main Course",
+  "Dessert",
+  "Beverage",
+  "Salad",
+  "Soup",
+  "Snack",
+  "Side Dish",
+] as const;
+
 const packageSchema = z.object({
-  name: z.string().min(3, "Give the package a name (at least 3 characters)"),
+  name: z
+    .string()
+    .min(3, "Give the package a name (at least 3 characters)")
+    .max(120, "Name must be at most 120 characters"),
   description: z
     .string()
-    .min(10, "Describe the package in at least 10 characters"),
+    .min(10, "Describe the package in at least 10 characters")
+    .max(2000, "Description must be at most 2000 characters"),
   categoryId: z.string().min(1, "Pick a category"),
   pricePerPerson: z
     .number({ message: "Enter a price per person" })
-    .min(1, "Price must be at least ৳1"),
+    .min(1, "Price must be at least ৳1")
+    .max(1000000, "Price must be at most ৳1,000,000"),
   minGuests: z
     .number({ message: "Enter the minimum guest count" })
     .int("Guests must be a whole number")
@@ -36,22 +53,25 @@ const packageSchema = z.object({
     .int("Guests must be a whole number")
     .min(1, "Maximum must be at least 1")
     .optional(),
-  images: z.array(z.object({ url: z.string().trim() })),
+  images: z
+    .array(z.object({ url: z.string().trim().max(500, "Image URL must be at most 500 characters") }))
+    .max(10, "Up to 10 photos"),
   menuItems: z
     .array(
       z.object({
-        name: z.string().min(1, "Item name is required"),
-        description: z.string().optional(),
-        category: z.string().optional(),
+        name: z
+          .string()
+          .min(1, "Item name is required")
+          .max(120, "Item name must be at most 120 characters"),
+        description: z.string().max(500, "Must be at most 500 characters").optional(),
+        category: z.enum(FOOD_CATEGORIES, { message: "Pick a course" }),
       }),
     )
     .min(1, "Add at least one menu item")
-    .refine((items) => items.every((item) => item.name.trim().length > 0), {
-      message: "Every menu item needs a name",
-    }),
-  info: z.array(z.object({ text: z.string() })),
+    .max(100),
+  info: z.array(z.object({ text: z.string().max(2000, "Must be at most 2000 characters") })),
   featured: z.boolean(),
-  status: z.enum(["active", "draft", "hidden"]),
+  status: z.enum(["published", "hidden"]),
 });
 
 type PackageFormValues = z.infer<typeof packageSchema>;
@@ -67,16 +87,13 @@ function infoLinesToArray(info: Package["info"]): { text: string }[] {
   return [];
 }
 
-const MENU_CATEGORIES = [
-  "Appetizers",
-  "Main Course",
-  "Rice & Biryani",
-  "Grill & BBQ",
-  "Desserts",
-  "Beverages",
-  "Snacks",
-  "Salads",
-];
+/** Map a server validation path onto this form's field names. */
+function serverFieldToForm(field: string): FieldPath<PackageFormValues> {
+  const path = field
+    .replace(/^menuItems\.(\d+)\.foodCategory$/, "menuItems.$1.category")
+    .replace(/^additionalInfo$/, "info");
+  return path as FieldPath<PackageFormValues>;
+}
 
 /**
  * Create/edit form for a catering package, including the embedded
@@ -120,15 +137,20 @@ export function PackageForm({
       ).map((url) => ({ url })),
       menuItems:
         initial?.menuItems && initial.menuItems.length > 0
-          ? initial.menuItems.map((item) => ({
-              name: item.name,
-              description: item.description ?? "",
-              category: item.category ?? "",
-            }))
-          : [{ name: "", description: "", category: "" }],
-      info: infoLinesToArray(initial?.info),
+          ? initial.menuItems.map((item) => {
+              const course = item.foodCategory ?? item.category ?? "";
+              return {
+                name: item.name,
+                description: item.description ?? "",
+                category: (FOOD_CATEGORIES as readonly string[]).includes(course)
+                  ? (course as (typeof FOOD_CATEGORIES)[number])
+                  : "Main Course",
+              };
+            })
+          : [{ name: "", description: "", category: "Main Course" as const }],
+      info: infoLinesToArray(initial?.additionalInfo ?? initial?.info),
       featured: Boolean(initial?.featured || initial?.isFeatured),
-      status: initial?.status ?? "active",
+      status: initial?.status === "hidden" ? "hidden" : "published",
     }),
     [initial],
   );
@@ -139,6 +161,7 @@ export function PackageForm({
     handleSubmit,
     watch,
     setValue,
+    setError,
     formState: { errors },
   } = useForm<PackageFormValues>({
     resolver: zodResolver(packageSchema),
@@ -164,16 +187,17 @@ export function PackageForm({
         menuItems: values.menuItems.map((item) => ({
           name: item.name.trim(),
           description: item.description?.trim() || undefined,
-          category: item.category?.trim() || "General",
+          foodCategory: item.category,
         })),
-        info: values.info.map((line) => line.text.trim()).filter(Boolean),
+        additionalInfo:
+          values.info.map((line) => line.text.trim()).filter(Boolean).join("\n") || undefined,
         featured: values.featured,
         status: values.status,
       };
 
       return mode === "create"
         ? api.post(endpoints.packages.create, payload, { redirectOn403: false })
-        : api.put(
+        : api.patch(
             endpoints.packages.update(initial!.id ?? initial!._id!),
             payload,
             { redirectOn403: false },
@@ -185,6 +209,15 @@ export function PackageForm({
       );
       void queryClient.invalidateQueries({ queryKey: ["packages"] });
       router.push("/dashboard/manager/packages");
+    },
+    onError: (error) => {
+      // Surface the server's per-field validation messages next to the inputs.
+      // react-hook-form keeps the entered values, so nothing is lost.
+      if (error instanceof ApiError && error.errors?.length) {
+        for (const { field, message } of error.errors) {
+          setError(serverFieldToForm(field), { type: "server", message });
+        }
+      }
     },
   });
 
@@ -246,10 +279,9 @@ export function PackageForm({
             ) : null}
           </Field>
 
-          <Field label="Status" htmlFor="pkg-status" error={errors.status?.message} hint="Drafts are hidden from customers">
+          <Field label="Status" htmlFor="pkg-status" error={errors.status?.message} hint="Hidden packages are invisible to customers">
             <Select id="pkg-status" {...register("status")}>
-              <option value="active">Active (visible)</option>
-              <option value="draft">Draft</option>
+              <option value="published">Published (visible)</option>
               <option value="hidden">Hidden</option>
             </Select>
           </Field>
@@ -352,7 +384,7 @@ export function PackageForm({
             variant="outline"
             size="sm"
             onClick={() =>
-              menuFields.append({ name: "", description: "", category: "" })
+              menuFields.append({ name: "", description: "", category: "Main Course" })
             }
           >
             <Plus className="mr-1.5 size-3.5" /> Add item
@@ -392,13 +424,14 @@ export function PackageForm({
                     <Field
                       label="Course"
                       htmlFor={`menu-${index}-category`}
+                      error={errors.menuItems?.[index]?.category?.message}
                     >
                       <Select
                         id={`menu-${index}-category`}
                         {...register(`menuItems.${index}.category`)}
                       >
                         <option value="">Select course</option>
-                        {MENU_CATEGORIES.map((category) => (
+                        {FOOD_CATEGORIES.map((category) => (
                           <option key={category} value={category}>
                             {category}
                           </option>
@@ -495,6 +528,11 @@ export function PackageForm({
           ))}
           {infoFields.fields.length === 0 ? (
             <p className="text-sm text-muted-foreground">No extra lines yet.</p>
+          ) : null}
+          {errors.info ? (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {errors.info.message as string}
+            </p>
           ) : null}
         </div>
       </section>

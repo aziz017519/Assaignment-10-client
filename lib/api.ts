@@ -6,12 +6,21 @@ export const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
 
+/** A server validation error: { field: "menuItems.0.foodCategory", message: "…" }. */
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** Per-field validation errors from a 400 response, when the server sent them. */
+  errors: FieldError[] | null;
+  constructor(message: string, status: number, errors: FieldError[] | null = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.errors = errors;
   }
 }
 
@@ -76,6 +85,23 @@ function friendlyMessage(payload: unknown, status: number): string {
     503: "The service is temporarily unavailable.",
   };
   return map[status] || "Something went wrong. Please try again.";
+}
+
+/** Pull { field, message } entries out of a validation error payload. */
+function extractFieldErrors(payload: unknown): FieldError[] | null {
+  if (!payload || typeof payload !== "object") return null;
+  const errs = (payload as Record<string, unknown>).errors;
+  if (!Array.isArray(errs)) return null;
+  const mapped: FieldError[] = [];
+  for (const e of errs) {
+    if (e && typeof e === "object") {
+      const f = e as Record<string, unknown>;
+      if (typeof f.field === "string" && typeof f.message === "string") {
+        mapped.push({ field: f.field, message: f.message });
+      }
+    }
+  }
+  return mapped.length > 0 ? mapped : null;
 }
 
 function handleUnauthorized() {
@@ -181,7 +207,7 @@ export async function apiFetch<T = unknown>(
   if (!response.ok) {
     const message = friendlyMessage(payload, response.status);
     if (!quiet) toast.error(message);
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, extractFieldErrors(payload));
   }
 
   return payload as T;

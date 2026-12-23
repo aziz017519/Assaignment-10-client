@@ -36,7 +36,10 @@ export interface MenuItem {
   _id?: string;
   name: string;
   description?: string;
-  category: string;
+  /** Legacy client-side field; the server stores `foodCategory`. */
+  category?: string;
+  /** Server field: one of FOOD_CATEGORIES (packages/schemas.js). */
+  foodCategory?: string;
   image?: string;
 }
 
@@ -54,10 +57,13 @@ export interface Package {
   minGuests: number;
   maxGuests?: number;
   menuItems: MenuItem[];
+  /** Server sends the "Good to know" lines as a newline-separated string. */
+  additionalInfo?: string;
+  /** Legacy alias some older payloads used. */
   info?: string[] | string;
   managerId?: string;
   manager?: Manager | string;
-  status?: "active" | "hidden" | "draft";
+  status?: "published" | "hidden";
   featured?: boolean;
   isFeatured?: boolean;
   rating?: number;
