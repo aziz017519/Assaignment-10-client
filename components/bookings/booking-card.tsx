@@ -1,14 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, MapPin, Users, ArrowRight } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarDays,
+  MapPin,
+  Users,
+  ArrowRight,
+} from "lucide-react";
 import type { Booking } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import {
+  PACKAGE_NAME_UNAVAILABLE,
+  bookingGuests,
+  bookingId,
+  bookingPackageName,
+  canCancelBooking,
+  isUnpaid,
+} from "@/lib/booking";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { CancelBookingButton } from "@/components/bookings/cancel-booking-button";
-
-const CANCELLABLE: Booking["status"][] = ["Pending", "Confirmed"];
 
 /** Card used in the customer's "My bookings" list. */
 export function BookingCard({
@@ -18,15 +30,14 @@ export function BookingCard({
   booking: Booking;
   onMutated?: () => void;
 }) {
-  const id = booking.id ?? booking._id ?? "";
-  const packageName =
-    typeof booking.package === "object"
-      ? booking.package?.name
-      : booking.packageName ?? "Package";
+  const id = bookingId(booking);
+  const packageName = bookingPackageName(booking) || PACKAGE_NAME_UNAVAILABLE;
+  const guests = bookingGuests(booking);
 
-  const canCancel = CANCELLABLE.includes(booking.status);
+  // Server rule (bookings/service.js): own customer + status Pending only.
+  const canCancel = canCancelBooking(booking);
   const needsPayment =
-    booking.paymentStatus === "unpaid" &&
+    isUnpaid(booking) &&
     (booking.status === "Confirmed" || booking.status === "Preparation");
 
   return (
@@ -37,7 +48,7 @@ export function BookingCard({
             {packageName}
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Booked {formatDate(booking.createdAt)}
+            Booking #{id.slice(-8).toUpperCase()}
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
@@ -48,18 +59,35 @@ export function BookingCard({
 
       <dl className="mt-4 grid flex-1 grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
         <div className="flex items-center gap-2 text-ink-700">
+          <CalendarCheck className="size-4 shrink-0 text-burgundy-700" aria-hidden />
+          <span>
+            <span className="text-ink-400">Booked on</span>{" "}
+            <strong className="font-semibold">{formatDate(booking.createdAt)}</strong>
+          </span>
+        </div>
+        <div className="flex items-center gap-2 text-ink-700">
           <CalendarDays className="size-4 shrink-0 text-burgundy-700" aria-hidden />
           <span>
-            {booking.eventType} · <strong className="font-semibold">{formatDate(booking.eventDate)}</strong>
+            <span className="text-ink-400">Event date</span>{" "}
+            <strong className="font-semibold">{formatDate(booking.eventDate)}</strong>
+            {booking.eventType ? (
+              <span className="text-muted-foreground"> · {booking.eventType}</span>
+            ) : null}
           </span>
         </div>
         <div className="flex items-center gap-2 text-ink-700">
           <Users className="size-4 shrink-0 text-burgundy-700" aria-hidden />
-          {booking.guests} guests
+          {guests === null ? (
+            <span className="text-muted-foreground">Guest count not recorded</span>
+          ) : (
+            <span>
+              <strong className="font-semibold">{guests}</strong> guests
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-2 text-ink-700 sm:col-span-2">
+        <div className="flex items-center gap-2 text-ink-700">
           <MapPin className="size-4 shrink-0 text-burgundy-700" aria-hidden />
-          <span className="truncate">{booking.location}</span>
+          <span className="truncate">{booking.location || "Venue not recorded"}</span>
         </div>
       </dl>
 

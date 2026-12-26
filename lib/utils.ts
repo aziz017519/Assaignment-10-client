@@ -6,11 +6,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Format a number as BDT currency, e.g. ৳40,000 */
+/** Format a number as BDT currency, e.g. ৳40,000 (up to 2 decimals when present) */
 export function formatCurrency(amount: number | null | undefined, withSymbol = true) {
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) return "—";
   const value = Number(amount).toLocaleString("en-US", {
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   });
   return withSymbol ? `৳${value}` : value;
 }

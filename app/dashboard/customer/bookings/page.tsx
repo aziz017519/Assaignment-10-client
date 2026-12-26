@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, Plus } from "lucide-react";
+import { AlertTriangle, CalendarCheck, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { unwrapPaginated, type Booking } from "@/lib/types";
@@ -40,7 +40,7 @@ function matchesFilter(booking: Booking, filter: FilterKey) {
 export default function CustomerBookingsPage() {
   const [filter, setFilter] = useState<FilterKey>("all");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["bookings", "mine"],
     queryFn: () =>
       api
@@ -59,7 +59,9 @@ export default function CustomerBookingsPage() {
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {isLoading
             ? "Loading your bookings…"
-            : `${bookings.length} ${bookings.length === 1 ? "booking" : "bookings"}`}
+            : isError
+              ? "Couldn't load your bookings"
+              : `${bookings.length} ${bookings.length === 1 ? "booking" : "bookings"}`}
         </p>
         <Link href="/packages" className={buttonVariants({ size: "sm" })}>
           <Plus className="mr-1.5 size-3.5" /> New booking
@@ -81,6 +83,14 @@ export default function CustomerBookingsPage() {
 
       {isLoading ? (
         <CardSkeletonGrid count={3} />
+      ) : isError ? (
+        <EmptyState
+          icon={AlertTriangle}
+          title="Couldn't load your bookings"
+          description="Something went wrong while fetching your bookings. Check your connection and try again."
+          actionLabel="Try again"
+          onAction={() => void refetch()}
+        />
       ) : bookings.length === 0 ? (
         <EmptyState
           icon={CalendarCheck}

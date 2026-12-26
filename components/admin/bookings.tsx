@@ -42,6 +42,7 @@ interface AdminBookingRow {
   customerName?: string;
   customerEmail?: string;
   packageSnapshot?: { name?: string };
+  packageName?: string;
   eventType: string;
   eventDate: string;
   location?: string;
@@ -275,14 +276,22 @@ export function AdminBookings() {
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {booking.packageSnapshot?.name ?? "Package"}
+                    {booking.packageSnapshot?.name ||
+                      booking.packageName ||
+                      "Package name unavailable"}
                   </TableCell>
                   <TableCell>
                     <span className="block text-sm text-ink-800">
                       {booking.eventType}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      {formatDate(booking.eventDate)} · {booking.guestCount ?? 0} guests
+                      Booked on {formatDate(booking.createdAt)}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Event date {formatDate(booking.eventDate)}
+                      {typeof booking.guestCount === "number"
+                        ? ` · ${booking.guestCount} guests`
+                        : ""}
                     </span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right font-semibold text-ink-900">

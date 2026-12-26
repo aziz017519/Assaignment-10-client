@@ -5,16 +5,26 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  CalendarCheck,
   CalendarDays,
   MapPin,
   Users,
   Receipt,
   MessageSquareText,
+  AlertTriangle,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { unwrapOne, type Booking } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import {
+  PACKAGE_NAME_UNAVAILABLE,
+  bookingGuests,
+  bookingId,
+  bookingPackageName,
+  canCancelBooking,
+  isUnpaid,
+} from "@/lib/booking";
 import { StatusBadge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -39,10 +49,14 @@ export default function CustomerBookingDetailPage({
 }) {
   const { id } = use(params);
 
-  const { data: booking, isLoading, isError } = useQuery({
+  const { data: booking, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["bookings", "detail", id],
     queryFn: () =>
-      api.get(endpoints.bookings.detail(id)).then((res) => unwrapOne<Booking>(res)),
+      // redirectOn403:false — a foreign booking shows the friendly
+      // "no access" state below instead of bouncing to /unauthorized.
+      api
+        .get(endpoints.bookings.detail(id), { redirectOn403: false })
+        .then((res) => unwrapOne<Booking>(res)),
   });
 
   if (isLoading) {
@@ -53,29 +67,43 @@ export default function CustomerBookingDetailPage({
     );
   }
 
+  // 401/403/404 mean "not yours or gone" — retrying won't help; anything
+  // else (network, 5xx) is transient and worth a retry.
+  const clientError =
+    isError && error instanceof ApiError && error.status >= 400 && error.status < 500;
+
   if (isError || !booking) {
     return (
       <div className="mx-auto max-w-3xl">
         <EmptyState
-          title="Booking not found"
-          description="This booking may have been removed, or you don't have access to it."
-          actionLabel="Back to my bookings"
-          actionHref="/dashboard/customer/bookings"
+          icon={isError && !clientError ? AlertTriangle : undefined}
+          title={
+            clientError || !isError ? "Booking not found" : "Couldn't load this booking"
+          }
+          description={
+            clientError || !isError
+              ? "This booking may have been removed, or you don't have access to it."
+              : "Something went wrong while fetching this booking. Check your connection and try again."
+          }
+          actionLabel={clientError || !isError ? "Back to my bookings" : "Try again"}
+          {...(clientError || !isError
+            ? { actionHref: "/dashboard/customer/bookings" }
+            : { onAction: () => void refetch() })}
         />
       </div>
     );
   }
 
-  const bookingId = booking.id ?? booking._id ?? "";
+  const bookingIdValue = bookingId(booking);
   const packageName =
-    typeof booking.package === "object"
-      ? booking.package?.name
-      : booking.packageName ?? "Package";
+    bookingPackageName(booking) || PACKAGE_NAME_UNAVAILABLE;
+  const guests = bookingGuests(booking);
+  const snapshot = booking.packageSnapshot;
 
-  const canCancel =
-    booking.status === "Pending" || booking.status === "Confirmed";
+  // Server rule (bookings/service.js): own customer + status Pending only.
+  const canCancel = canCancelBooking(booking);
   const needsPayment =
-    booking.paymentStatus === "unpaid" &&
+    isUnpaid(booking) &&
     (booking.status === "Confirmed" || booking.status === "Preparation");
   const canReview = booking.status === "Completed";
 
@@ -94,7 +122,7 @@ export default function CustomerBookingDetailPage({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-ink-400">
-              Booking #{bookingId.slice(-8).toUpperCase()}
+              Booking #{bookingIdValue.slice(-8).toUpperCase()}
             </p>
             <h1 className="mt-1 font-display text-2xl font-semibold text-ink-900">
               {packageName}
@@ -108,13 +136,27 @@ export default function CustomerBookingDetailPage({
 
         <dl className="mt-5 grid gap-4 sm:grid-cols-2">
           <div className="flex items-start gap-3">
+            <CalendarCheck className="mt-0.5 size-4.5 shrink-0 text-burgundy-700" aria-hidden />
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400">
+                Booked on
+              </dt>
+              <dd className="text-sm font-semibold text-ink-900">
+                {formatDate(booking.createdAt)}
+              </dd>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
             <CalendarDays className="mt-0.5 size-4.5 shrink-0 text-burgundy-700" aria-hidden />
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400">
-                Event
+                Event date
               </dt>
               <dd className="text-sm font-semibold text-ink-900">
-                {booking.eventType} · {formatDate(booking.eventDate)}
+                {formatDate(booking.eventDate)}
+                {booking.eventType ? (
+                  <span className="font-normal text-ink-700"> · {booking.eventType}</span>
+                ) : null}
               </dd>
             </div>
           </div>
@@ -125,7 +167,30 @@ export default function CustomerBookingDetailPage({
                 Guests
               </dt>
               <dd className="text-sm font-semibold text-ink-900">
-                {booking.guests}
+                {guests === null ? (
+                  <span className="font-normal text-muted-foreground">
+                    Not recorded for this booking
+                  </span>
+                ) : (
+                  guests
+                )}
+              </dd>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <Receipt className="mt-0.5 size-4.5 shrink-0 text-burgundy-700" aria-hidden />
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400">
+                Package
+              </dt>
+              <dd className="text-sm font-semibold text-ink-900">
+                {snapshot?.categoryName || "—"}
+                {snapshot?.pricePerPerson ? (
+                  <span className="font-normal text-ink-700">
+                    {" "}
+                    · {formatCurrency(snapshot.pricePerPerson)} per person
+                  </span>
+                ) : null}
               </dd>
             </div>
           </div>
@@ -136,7 +201,7 @@ export default function CustomerBookingDetailPage({
                 Venue
               </dt>
               <dd className="text-sm font-semibold text-ink-900">
-                {booking.location}
+                {booking.location || "Not recorded"}
               </dd>
             </div>
           </div>
@@ -174,7 +239,7 @@ export default function CustomerBookingDetailPage({
           <div className="flex flex-wrap gap-2">
             {needsPayment ? (
               <Link
-                href={`/dashboard/customer/bookings/${bookingId}/pay`}
+                href={`/dashboard/customer/bookings/${bookingIdValue}/pay`}
                 className={buttonVariants()}
               >
                 Proceed to payment
@@ -182,7 +247,7 @@ export default function CustomerBookingDetailPage({
             ) : null}
             {canReview ? (
               <ReviewDialog
-                bookingId={bookingId}
+                bookingId={bookingIdValue}
                 trigger={
                   <Button variant="outline">
                     <MessageSquareText className="mr-2 size-4" /> Leave a review
@@ -192,20 +257,42 @@ export default function CustomerBookingDetailPage({
             ) : null}
             {canCancel ? (
               <CancelBookingButton
-                bookingId={bookingId}
+                bookingId={bookingIdValue}
                 size="default"
-                onDone={() => window.location.reload()}
+                onDone={() => void refetch()}
               />
             ) : null}
           </div>
         </div>
+
+        {snapshot?.pricePerPerson && guests !== null ? (
+          <p className="mt-3 text-xs text-muted-foreground">
+            {formatCurrency(snapshot.pricePerPerson)} per person × {guests} guests
+          </p>
+        ) : null}
         <p className="mt-3 text-xs text-muted-foreground">
           Payment status: <strong className="text-ink-800">{booking.paymentStatus}</strong>
-          {booking.paymentStatus === "unpaid" && !needsPayment
+          {isUnpaid(booking) && !needsPayment
             ? " — payment unlocks once the caterer confirms your date."
             : ""}
         </p>
       </div>
+
+      {booking.cancellation ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wider text-red-700">
+            Cancellation
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-800">
+            {booking.cancellation.reason || "This booking was cancelled."}
+          </p>
+          {booking.cancellation.cancelledAt ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Cancelled on {formatDate(booking.cancellation.cancelledAt)}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

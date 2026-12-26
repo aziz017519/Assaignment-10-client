@@ -15,6 +15,13 @@ import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { unwrapOne, type Booking } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import {
+  PACKAGE_NAME_UNAVAILABLE,
+  bookingGuests,
+  bookingId,
+  bookingPackageName,
+  isPaid,
+} from "@/lib/booking";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -116,19 +123,15 @@ export default function BookingPayPage({
     );
   }
 
-  const bookingId = booking.id ?? booking._id ?? "";
+  const bookingIdValue = bookingId(booking);
   const packageName =
-    booking.packageName ??
-    (typeof booking.package === "object" ? booking.package?.name : undefined) ??
-    "Package";
-  const alreadyPaid = ["paid", "successful"].includes(
-    booking.paymentStatus as string,
-  );
+    bookingPackageName(booking) || PACKAGE_NAME_UNAVAILABLE;
+  const alreadyPaid = isPaid(booking);
 
   return (
     <div className="mx-auto max-w-lg space-y-5">
       <Link
-        href={`/dashboard/customer/bookings/${bookingId}`}
+        href={`/dashboard/customer/bookings/${bookingIdValue}`}
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-burgundy-700 hover:underline"
       >
         <ArrowLeft className="size-4" aria-hidden />
@@ -150,14 +153,21 @@ export default function BookingPayPage({
 
         <dl className="mt-5 space-y-2.5 border-t border-border pt-4 text-sm">
           <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">Event</dt>
+            <dt className="text-muted-foreground">Event date</dt>
             <dd className="font-semibold text-ink-900">
-              {booking.eventType} · {formatDate(booking.eventDate)}
+              {formatDate(booking.eventDate)}
+              {booking.eventType ? (
+                <span className="font-normal text-ink-700"> · {booking.eventType}</span>
+              ) : null}
             </dd>
           </div>
           <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">Guests</dt>
-            <dd className="font-semibold text-ink-900">{booking.guests}</dd>
+            <dd className="font-semibold text-ink-900">
+              {bookingGuests(booking) ?? (
+                <span className="font-normal text-muted-foreground">Not recorded</span>
+              )}
+            </dd>
           </div>
           <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">Venue</dt>
@@ -183,7 +193,7 @@ export default function BookingPayPage({
               This booking is already paid
             </p>
             <Link
-              href={`/dashboard/customer/bookings/${bookingId}`}
+              href={`/dashboard/customer/bookings/${bookingIdValue}`}
               className="mt-1 inline-block font-semibold underline underline-offset-2"
             >
               View booking

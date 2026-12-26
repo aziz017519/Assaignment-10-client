@@ -94,12 +94,39 @@ export type BookingStatus =
 
 export type PaymentStatus = "unpaid" | "paid" | "pending" | "failed" | "refunded";
 
+/**
+ * Booking payment status as returned by the API: capitalized
+ * "Unpaid" | "Paid" | "Refunded" (normalized server-side). Lowercase
+ * members stay in the union because legacy responses used that casing.
+ */
+export type BookingPaymentStatus = PaymentStatus | "Unpaid" | "Paid" | "Refunded";
+
+/** Package copy stored on the booking at creation time (history snapshot). */
+export interface BookingPackageSnapshot {
+  name?: string;
+  pricePerPerson?: number;
+  minGuests?: number;
+  categoryName?: string;
+  menuItems?: MenuItem[];
+  image?: string;
+}
+
+/** Set when a booking was cancelled (reason/actor recorded server-side). */
+export interface BookingCancellation {
+  reason?: string;
+  cancelledBy?: string;
+  cancelledAt?: string;
+  type?: string;
+}
+
 export interface Booking {
   id: string;
   _id?: string;
   packageId: string;
   package?: Package | string;
   packageName?: string;
+  /** Snapshot of the package at booking time (server-populated). */
+  packageSnapshot?: BookingPackageSnapshot | null;
   customerId?: string;
   customer?: User | string;
   customerName?: string;
@@ -110,11 +137,16 @@ export interface Booking {
   eventDate: string;
   location: string;
   guests: number;
+  /** Alias of `guests` on API responses; kept for older shapes. */
+  guestCount?: number;
   specialInstructions?: string;
   totalAmount: number;
   status: BookingStatus;
-  paymentStatus: PaymentStatus;
+  paymentStatus: BookingPaymentStatus;
+  /** Server-computed display label (e.g. "Awaiting Payment"). */
+  paymentStatusLabel?: string;
   payment?: Payment | null;
+  cancellation?: BookingCancellation | null;
   menuItems?: MenuItem[];
   createdAt: string;
   updatedAt?: string;

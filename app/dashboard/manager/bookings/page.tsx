@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, Eye } from "lucide-react";
+import { AlertTriangle, CalendarCheck, Eye } from "lucide-react";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { unwrapPaginated, type Booking } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import {
+  PACKAGE_NAME_UNAVAILABLE,
+  bookingGuests,
+  bookingId,
+  bookingPackageName,
+} from "@/lib/booking";
 import { StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CardSkeletonGrid } from "@/components/ui/skeleton";
@@ -49,7 +55,7 @@ function matches(booking: Booking, filter: FilterKey) {
 export default function ManagerBookingsPage() {
   const [filter, setFilter] = useState<FilterKey>("requests");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["bookings", "manager"],
     queryFn: () =>
       api
@@ -70,9 +76,11 @@ export default function ManagerBookingsPage() {
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {isLoading
             ? "Loading bookings…"
-            : pendingCount > 0
-              ? `${pendingCount} request${pendingCount === 1 ? "" : "s"} waiting for you`
-              : `${bookings.length} shown`}
+            : isError
+              ? "Couldn't load bookings"
+              : pendingCount > 0
+                ? `${pendingCount} request${pendingCount === 1 ? "" : "s"} waiting for you`
+                : `${bookings.length} shown`}
         </p>
       </div>
 
@@ -88,6 +96,14 @@ export default function ManagerBookingsPage() {
 
       {isLoading ? (
         <CardSkeletonGrid count={3} />
+      ) : isError ? (
+        <EmptyState
+          icon={AlertTriangle}
+          title="Couldn't load bookings"
+          description="Something went wrong while fetching bookings. Check your connection and try again."
+          actionLabel="Try again"
+          onAction={() => void refetch()}
+        />
       ) : bookings.length === 0 ? (
         <EmptyState
           icon={CalendarCheck}
@@ -113,19 +129,16 @@ export default function ManagerBookingsPage() {
             </TableHeader>
             <TableBody>
               {bookings.map((booking) => {
-                const id = booking.id ?? booking._id ?? "";
+                const id = bookingId(booking);
                 const customer =
-                  booking.customerName ??
+                  booking.customerName ||
                   (typeof booking.customer === "object"
                     ? booking.customer?.name
-                    : undefined) ??
+                    : undefined) ||
                   "Customer";
                 const packageName =
-                  booking.packageName ??
-                  (typeof booking.package === "object"
-                    ? booking.package?.name
-                    : undefined) ??
-                  "Package";
+                  bookingPackageName(booking) || PACKAGE_NAME_UNAVAILABLE;
+                const guests = bookingGuests(booking);
 
                 return (
                   <TableRow key={id}>
@@ -142,11 +155,18 @@ export default function ManagerBookingsPage() {
                         {booking.eventType}
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {formatDate(booking.eventDate)}
+                        Event date {formatDate(booking.eventDate)}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        Booked on {formatDate(booking.createdAt)}
                       </span>
                     </TableCell>
                     <TableCell className="text-right">
-                      {booking.guests}
+                      {guests ?? (
+                        <span className="text-muted-foreground" title="Not recorded for this booking">
+                          —
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right font-semibold text-ink-900">
                       {formatCurrency(booking.totalAmount)}
