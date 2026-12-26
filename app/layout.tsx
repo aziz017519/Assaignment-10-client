@@ -18,9 +18,11 @@ const body = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
-  ),
+  // Absolute base for og:image / canonical URLs. Falls back to Next's default
+  // when unset instead of hardcoding localhost.
+  metadataBase: process.env.NEXT_PUBLIC_APP_URL
+    ? new URL(process.env.NEXT_PUBLIC_APP_URL)
+    : undefined,
   title: {
     default: "CaterPro — Catering Service Management Platform",
     template: "%s | CaterPro",

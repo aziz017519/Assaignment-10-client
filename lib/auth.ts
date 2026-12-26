@@ -10,20 +10,45 @@ import { z } from "zod";
  * plugin and exposed at /api/auth/jwks so the Express API can verify them.
  */
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017";
+// Required: the shared MongoDB Atlas database (same one the Express API uses).
+// No localhost fallback — a production build must never fall back to a local DB.
+const MONGODB_URI = process.env.MONGODB_URI;
+if (!MONGODB_URI) {
+  throw new Error(
+    "MONGODB_URI is not set. Copy .env.example to .env.local for local dev, or add it under Vercel → Project → Settings → Environment Variables."
+  );
+}
 const DB_NAME = process.env.DB_NAME || "caterpro";
 
 const client = new MongoClient(MONGODB_URI);
 const db = client.db(DB_NAME);
 
-export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+// Public URL of this Next.js app. It is the Better Auth baseURL AND the JWT
+// `iss` claim, so the Express API's BETTER_AUTH_JWT_ISSUER must match it
+// exactly (same scheme, host and path — no trailing slash).
+const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+if (!configuredAppUrl) {
+  throw new Error(
+    "NEXT_PUBLIC_APP_URL is not set. Copy .env.example to .env.local for local dev, or add it under Vercel → Project → Settings → Environment Variables."
+  );
+}
+export const APP_URL = configuredAppUrl;
 export const JWT_ISSUER = APP_URL;
+
+// Signing secret for Better Auth sessions and JWTs. Required in every
+// environment: never fall back to a built-in default in production.
+const BETTER_AUTH_SECRET = process.env.BETTER_AUTH_SECRET;
+if (!BETTER_AUTH_SECRET) {
+  throw new Error(
+    "BETTER_AUTH_SECRET is not set. Generate one with `openssl rand -base64 32`, put it in .env.local, and add it under Vercel → Project → Settings → Environment Variables."
+  );
+}
 // Must match BETTER_AUTH_JWT_AUDIENCE on the Express API (see server .env.example).
 export const JWT_AUDIENCE = "caterpro";
 
 export const auth = betterAuth({
   appName: "CaterPro",
-  secret: process.env.BETTER_AUTH_SECRET || "caterpro-dev-secret-change-me",
+  secret: BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL || APP_URL,
   basePath: "/api/auth",
   telemetry: { enabled: false },

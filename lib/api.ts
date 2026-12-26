@@ -1,10 +1,19 @@
 import toast from "react-hot-toast";
 import { getToken, clearTokenCache } from "@/lib/auth-client";
 
-/** Base URL of the Express REST API. */
-export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
-).replace(/\/+$/, "");
+/**
+ * Base URL of the Express REST API. Required in every environment — set it in
+ * `.env.local` for development and in Vercel → Settings → Environment Variables
+ * for production. There is deliberately no localhost fallback so a production
+ * build can never silently point at a developer machine.
+ */
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
+if (!configuredApiUrl) {
+  throw new Error(
+    "NEXT_PUBLIC_API_URL is not set. Copy .env.example to .env.local for local dev, or add it under Vercel → Project → Settings → Environment Variables."
+  );
+}
+export const API_BASE = configuredApiUrl.replace(/\/+$/, "");
 
 /** A server validation error: { field: "menuItems.0.foodCategory", message: "…" }. */
 export interface FieldError {

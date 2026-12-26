@@ -160,13 +160,35 @@ function parseReply(payload: unknown): {
   return { reply, packages };
 }
 
-/** Turns an ApiError (or anything else) into copy the customer can act on. */
+/**
+ * Turns an ApiError (or anything else) into copy the customer can act on.
+ * Each failure class gets its own message so a dead connection, an expired
+ * session, a rate limit, an AI timeout and a server fault never look alike.
+ */
 function friendlyError(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 0) {
+    const { status, message } = error;
+    if (status === 0) {
       return "I couldn't reach the server. Check your connection and try again.";
     }
-    if (error.message) return error.message;
+    if (status === 401 || status === 403) {
+      return "Please sign in again to keep chatting with the assistant.";
+    }
+    if (status === 429) {
+      // The server distinguishes the local rate limiter ("too many assistant
+      // requests") from AI-provider quota ("receiving too many requests").
+      return message || "You're sending messages too quickly. Please wait a minute and try again.";
+    }
+    if (status === 504 || status === 408) {
+      return message || "The assistant took too long to reply. Please try again.";
+    }
+    if (status >= 500) {
+      // Keep the server's specific operational copy (e.g. "assistant not
+      // configured") unless it's the masked boilerplate for an unexpected fault.
+      if (message && message !== "Internal server error") return message;
+      return "The assistant hit a server error. Please try again shortly.";
+    }
+    if (message) return message;
   }
   return "Something went wrong while getting a reply. Please try again.";
 }

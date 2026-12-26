@@ -16,12 +16,14 @@ import { Pagination } from "@/components/ui/pagination";
 
 const PAGE_SIZE = 12;
 
+// Values must match the server's listQuerySchema enum exactly
+// (packages/schemas.js -> ["price_asc","price_desc","newest","oldest"]),
+// which service.js maps in sortMap. Hyphenated spellings like "price-desc"
+// are rejected with 400 and blank the whole catalogue.
 const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
-  { value: "price-asc", label: "Price: low to high" },
-  { value: "price-desc", label: "Price: high to low" },
-  { value: "rating", label: "Top rated" },
-  { value: "popular", label: "Most booked" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
 ] as const;
 
 type SortKey = (typeof SORT_OPTIONS)[number]["value"];
