@@ -125,11 +125,15 @@ function extractFieldErrors(payload: unknown): FieldError[] | null {
   return mapped.length > 0 ? mapped : null;
 }
 
+/** Prevents parallel 401s (or repeated polls) from stacking redirects. */
+let redirectingToLogin = false;
+
 function handleUnauthorized() {
   clearTokenCache();
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || redirectingToLogin) return;
   const path = window.location.pathname + window.location.search;
   if (path.startsWith("/login")) return;
+  redirectingToLogin = true;
   toast.error("Your session expired. Please sign in again.");
   const next = encodeURIComponent(path);
   window.location.href = `/login?next=${next}`;

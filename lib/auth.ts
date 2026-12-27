@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { jwt } from "better-auth/plugins";
-import { MongoClient } from "mongodb";
+import { MongoClient, type Db } from "mongodb";
 import { z } from "zod";
 
 /**
@@ -19,9 +19,47 @@ if (!MONGODB_URI) {
   );
 }
 const DB_NAME = process.env.DB_NAME || "caterpro";
+const mongoUri: string = MONGODB_URI;
 
-const client = new MongoClient(MONGODB_URI);
-const db = client.db(DB_NAME);
+/**
+ * Serverless-safe MongoDB access.
+ *
+ * - ONE client per process, cached on globalThis so hot-reloads and split
+ *   bundles never create extra connection pools.
+ * - The driver closes its topology permanently when a lazy connect() fails
+ *   (e.g. a cold start interrupted on Vercel), after which every query throws
+ *   MongoTopologyClosedError until the process restarts. We detect that state
+ *   and transparently replace the client with a fresh one.
+ * - better-auth's adapter gets a Proxy that always routes to the *current*
+ *   database, so a replaced client is picked up without re-creating `auth`.
+ */
+type MongoGlobals = typeof globalThis & { __caterproMongo?: MongoClient };
+
+function currentDb(): Db {
+  const globals = globalThis as MongoGlobals;
+  const existing = globals.__caterproMongo;
+  // `client.topology` is undefined until the first lazy connect; after a failed
+  // connect() the driver closes it, which leaves state CLOSED (isDestroyed()).
+  const topology = (existing as { topology?: { isDestroyed?: () => boolean } } | undefined)?.topology;
+  const poisoned = !!topology && typeof topology.isDestroyed === "function" && topology.isDestroyed();
+  if (!existing || poisoned) {
+    globals.__caterproMongo = new MongoClient(mongoUri, {
+      maxPoolSize: 5, // serverless: keep the pool small
+      minPoolSize: 0,
+      serverSelectionTimeoutMS: 8_000, // fail fast so the next request can retry with a fresh client
+      socketTimeoutMS: 45_000,
+    });
+  }
+  return globals.__caterproMongo!.db(DB_NAME);
+}
+
+const db = new Proxy({} as Db, {
+  get(_target, property) {
+    const live = currentDb() as unknown as Record<PropertyKey, unknown>;
+    const value = live[property];
+    return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(live) : value;
+  },
+});
 
 // Public URL of this Next.js app. It is the Better Auth baseURL AND the JWT
 // `iss` claim, so the Express API's BETTER_AUTH_JWT_ISSUER must match it

@@ -83,9 +83,11 @@ export function NotificationsPanel() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["notifications"],
+    // `quiet`: a 401 here renders the empty state instead of bouncing the
+    // whole app to /login (and potentially looping).
     queryFn: () =>
       api
-        .get(endpoints.notifications.list("?limit=50"))
+        .get(endpoints.notifications.list("?limit=50"), { quiet: true })
         .then((res) => unwrapList<Notification>(res)),
     refetchInterval: 60_000,
     retry: 1,

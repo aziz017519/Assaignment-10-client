@@ -30,9 +30,16 @@ export function NotificationBell() {
 
   const { data, isPending } = useQuery({
     queryKey: ["notifications"],
+    // Wait until the session has loaded: the bell never fires a protected
+    // request before better-auth knows who is signed in.
+    enabled: Boolean(session?.user),
     queryFn: async () => {
+      // `quiet`: a failed notifications fetch must NEVER trigger the global
+      // 401 handler (which redirects to /login) — that produced a login loop
+      // whenever the API rejected a token while the session was still valid.
       const payload = await api.get<unknown>(
-        endpoints.notifications.list("?limit=12")
+        endpoints.notifications.list("?limit=12"),
+        { quiet: true }
       );
       return unwrapList<Notification>(payload);
     },
