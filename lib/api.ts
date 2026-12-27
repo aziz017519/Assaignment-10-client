@@ -13,7 +13,19 @@ if (!configuredApiUrl) {
     "NEXT_PUBLIC_API_URL is not set. Copy .env.example to .env.local for local dev, or add it under Vercel → Project → Settings → Environment Variables."
   );
 }
-export const API_BASE = configuredApiUrl.replace(/\/+$/, "");
+
+/**
+ * Every Express route is mounted under `/api` (app.js: `app.use("/api", …)`),
+ * so the API base MUST end with `/api`. Accept both `https://host` and
+ * `https://host/api` in NEXT_PUBLIC_API_URL — a missing `/api` suffix in the
+ * Vercel env used to turn every request into `404 Route not found`.
+ */
+function normalizeApiBase(value: string) {
+  const trimmed = value.trim().replace(/\/+$/, "");
+  return /\/api$/i.test(trimmed) ? trimmed : `${trimmed}/api`;
+}
+
+export const API_BASE = normalizeApiBase(configuredApiUrl);
 
 /** A server validation error: { field: "menuItems.0.foodCategory", message: "…" }. */
 export interface FieldError {

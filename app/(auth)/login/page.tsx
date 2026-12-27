@@ -108,9 +108,6 @@ function LoginForm() {
             />
             Remember me
           </label>
-          <Link href="/forgot-password" className="font-semibold text-burgundy-700 hover:underline">
-            Forgot password?
-          </Link>
         </div>
 
         <Button type="submit" size="lg" className="w-full" disabled={submitting}>
