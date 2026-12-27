@@ -7,9 +7,17 @@ import { inferAdditionalFields, jwtClient } from "better-auth/client/plugins";
  * Better Auth client (browser side). `jwtClient` mirrors the server JWT
  * plugin; `inferAdditionalFields` gives `session.user.role` / `.status`
  * proper TypeScript types without widening the whole client.
+ *
+ * `baseURL: ""` is deliberate: better-auth then falls back to
+ * `window.location.origin` at RUNTIME, so no environment URL is ever baked
+ * into the build. The previous `NEXT_PUBLIC_APP_URL` value was inlined at
+ * build time — with `http://localhost:3000` in the Vercel env the deployed
+ * site called `http://localhost:3000/api/auth/*` from the browser.
+ * (`NEXT_PUBLIC_APP_URL` is still used server-side by lib/auth.ts for the
+ * Better Auth baseURL and the JWT `iss` claim.)
  */
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_APP_URL || "",
+  baseURL: "",
   plugins: [
     inferAdditionalFields({
       user: {
